@@ -1,5 +1,12 @@
 import { useEffect, useState, type KeyboardEvent } from "react";
-import { Plus, Search, UserPlus } from "lucide-react";
+import {
+  CheckCircle2,
+  Plus,
+  Search,
+  UserCheck,
+  UserPlus,
+  UserRoundSearch,
+} from "lucide-react";
 import {
   CButton,
   CCard,
@@ -20,10 +27,11 @@ import "./AgregarDeuda.css";
 
 interface Props {
   ventaId: number | null;
-  onClienteSeleccionadoChange: (seleccionado: boolean) => void;
+  reiniciarToken?: number;
+  onClienteSeleccionadoChange: (cliente: ClienteDeuda | null) => void;
 }
 
-interface Cliente {
+export interface ClienteDeuda {
   id: number;
   nombre: string;
   apellido: string;
@@ -40,14 +48,17 @@ const API_URL = "http://127.0.0.1:3000";
 
 export default function AgregarDeuda({
   ventaId,
+  reiniciarToken = 0,
   onClienteSeleccionadoChange,
 }: Props) {
   const [busqueda, setBusqueda] = useState("");
-  const [resultadosBusqueda, setResultadosBusqueda] = useState<Cliente[]>([]);
+  const [resultadosBusqueda, setResultadosBusqueda] = useState<ClienteDeuda[]>([]);
   const [clienteSeleccionado, setClienteSeleccionado] =
-    useState<Cliente | null>(null);
+    useState<ClienteDeuda | null>(null);
   const [errorBuscar, setErrorBuscar] = useState("");
+  const [buscando, setBuscando] = useState(false);
   const [asociando, setAsociando] = useState(false);
+  const [creandoCliente, setCreandoCliente] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [nuevoNombre, setNuevoNombre] = useState("");
   const [nuevoApellido, setNuevoApellido] = useState("");
@@ -63,8 +74,8 @@ export default function AgregarDeuda({
     setResultadosBusqueda([]);
     setClienteSeleccionado(null);
     setErrorBuscar("");
-    onClienteSeleccionadoChange(false);
-  }, [ventaId, onClienteSeleccionadoChange]);
+    onClienteSeleccionadoChange(null);
+  }, [ventaId, reiniciarToken, onClienteSeleccionadoChange]);
 
   function esRespuestaJSON(respuesta: Response) {
     return (
@@ -73,7 +84,7 @@ export default function AgregarDeuda({
     );
   }
 
-  async function asociarCliente(cliente: Cliente) {
+  async function asociarCliente(cliente: ClienteDeuda) {
     if (!ventaId) {
       setErrorBuscar("Primero agregá al menos un producto para iniciar la venta.");
       return false;
@@ -97,7 +108,7 @@ export default function AgregarDeuda({
       setBusqueda(`${cliente.apellido} ${cliente.nombre}`);
       setResultadosBusqueda([]);
       setErrorBuscar("");
-      onClienteSeleccionadoChange(true);
+      onClienteSeleccionadoChange(cliente);
       return true;
     } catch (error) {
       console.error(error);
@@ -106,7 +117,7 @@ export default function AgregarDeuda({
           ? error.message
           : "No se pudo asociar el cliente."
       );
-      onClienteSeleccionadoChange(false);
+      onClienteSeleccionadoChange(null);
       return false;
     } finally {
       setAsociando(false);
@@ -122,7 +133,7 @@ export default function AgregarDeuda({
     }
 
     setClienteSeleccionado(null);
-    onClienteSeleccionadoChange(false);
+    onClienteSeleccionadoChange(null);
 
     if (ventaId) {
       void fetch(`${API_URL}/ventas/${ventaId}/cliente`, {
@@ -141,6 +152,8 @@ export default function AgregarDeuda({
       return;
     }
 
+    setBuscando(true);
+
     try {
       const respuesta = await fetch(
         `${API_URL}/deudores/buscarDeudor?texto=${encodeURIComponent(texto)}`
@@ -156,7 +169,7 @@ export default function AgregarDeuda({
         throw new Error(data?.mensaje || "No se pudo buscar el cliente.");
       }
 
-      const lista: Cliente[] = Array.isArray(data) ? data : data ? [data] : [];
+      const lista: ClienteDeuda[] = Array.isArray(data) ? data : data ? [data] : [];
 
       if (lista.length === 0) {
         setErrorBuscar("No se encontraron clientes con esa búsqueda.");
@@ -169,6 +182,8 @@ export default function AgregarDeuda({
       setErrorBuscar(
         error instanceof Error ? error.message : "Error de red al buscar el cliente."
       );
+    } finally {
+      setBuscando(false);
     }
   }
 
@@ -198,6 +213,8 @@ export default function AgregarDeuda({
       return;
     }
 
+    setCreandoCliente(true);
+
     try {
       const respuesta = await fetch(`${API_URL}/deudores`, {
         method: "POST",
@@ -220,7 +237,7 @@ export default function AgregarDeuda({
         throw new Error(data?.mensaje || "No se pudo crear el cliente.");
       }
 
-      const clienteCreado: Cliente | undefined = data.cliente;
+      const clienteCreado: ClienteDeuda | undefined = data.cliente;
       if (clienteCreado && !(await asociarCliente(clienteCreado))) {
         return;
       }
@@ -240,6 +257,8 @@ export default function AgregarDeuda({
             ? error.message
             : "Error de red al crear el cliente.",
       });
+    } finally {
+      setCreandoCliente(false);
     }
   }
 
@@ -247,76 +266,127 @@ export default function AgregarDeuda({
     <>
       <CCard className="agregar-deuda-card">
         <CCardHeader className="agregar-deuda-header">
-          <span>Cliente de la cuenta</span>
-          {clienteSeleccionado && (
-            <span className="agregar-deuda-seleccionado">
-              {clienteSeleccionado.apellido} {clienteSeleccionado.nombre}
-            </span>
-          )}
+          <div className="agregar-deuda-header-titulo">
+            <UserRoundSearch size={18} />
+            <div>
+              <strong>¿Quién queda debiendo?</strong>
+              <small>Elegí la persona asociada a esta cuenta.</small>
+            </div>
+          </div>
+          <span className="agregar-deuda-paso">Paso 2</span>
         </CCardHeader>
 
         <CCardBody className="agregar-deuda-body">
-          <div className="agregar-deuda-busqueda">
-            <CFormLabel>Buscar cliente</CFormLabel>
-            <div className="agregar-deuda-busqueda-contenedor">
-              <CInputGroup>
-                <CFormInput
-                  value={busqueda}
-                  onChange={(evento) => cambiarBusquedaCliente(evento.target.value)}
-                  onKeyDown={manejarEnterBusqueda}
-                  placeholder="Nombre, apellido o apodo"
-                  disabled={asociando}
-                />
-                <CInputGroupText>
-                  <Search size={16} />
-                </CInputGroupText>
-                <CButton
-                  type="button"
-                  color="primary"
-                  variant="outline"
-                  disabled={asociando}
-                  onClick={() => void buscarCliente()}
-                >
-                  Buscar
-                </CButton>
-              </CInputGroup>
-
-              {resultadosBusqueda.length > 0 && (
-                <div className="agregar-deuda-resultados">
-                  {resultadosBusqueda.map((cliente) => (
-                    <button
-                      type="button"
-                      key={cliente.id}
-                      onClick={() => void asociarCliente(cliente)}
-                    >
-                      <strong>{cliente.apellido}, {cliente.nombre}</strong>
-                      {cliente.apodo && <span>{cliente.apodo}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
+          {clienteSeleccionado ? (
+            <div className="agregar-deuda-cliente-confirmado" aria-live="polite">
+              <div className="agregar-deuda-cliente-icono">
+                <UserCheck size={21} />
+              </div>
+              <div className="agregar-deuda-cliente-datos">
+                <small>Cliente seleccionado</small>
+                <strong>
+                  {clienteSeleccionado.nombre} {clienteSeleccionado.apellido}
+                </strong>
+                {(clienteSeleccionado.apodo || clienteSeleccionado.telefono) && (
+                  <span>
+                    {[clienteSeleccionado.apodo, clienteSeleccionado.telefono]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                className="agregar-deuda-cambiar"
+                onClick={() => cambiarBusquedaCliente("")}
+              >
+                Cambiar
+              </button>
             </div>
+          ) : (
+            <>
+              <div className="agregar-deuda-busqueda">
+                <CFormLabel>Buscá al cliente</CFormLabel>
+                <div className="agregar-deuda-busqueda-contenedor">
+                  <CInputGroup>
+                    <CInputGroupText>
+                      <Search size={16} />
+                    </CInputGroupText>
+                    <CFormInput
+                      value={busqueda}
+                      onChange={(evento) => cambiarBusquedaCliente(evento.target.value)}
+                      onKeyDown={manejarEnterBusqueda}
+                      placeholder="Nombre, apellido o apodo"
+                      disabled={asociando || buscando}
+                      autoFocus
+                    />
+                  </CInputGroup>
 
-            {errorBuscar && (
-              <div className="agregar-deuda-error">{errorBuscar}</div>
-            )}
-          </div>
+                  <CButton
+                    type="button"
+                    color="primary"
+                    className="agregar-deuda-buscar"
+                    disabled={asociando || buscando || !busqueda.trim()}
+                    onClick={() => void buscarCliente()}
+                  >
+                    <Search size={15} />
+                    {buscando ? "Buscando..." : "Buscar cliente"}
+                  </CButton>
 
-          <button
-            type="button"
-            className="agregar-deuda-nuevo"
-            onClick={() => {
-              limpiarModal();
-              setModalVisible(true);
-            }}
-          >
-            <UserPlus size={18} />
-            <span>
-              <strong>Nuevo cliente</strong>
-              <small>Crealo sin salir de la venta.</small>
-            </span>
-            <Plus size={17} />
-          </button>
+                  {resultadosBusqueda.length > 0 && (
+                    <div className="agregar-deuda-resultados">
+                      <small className="agregar-deuda-resultados-titulo">
+                        Elegí una persona:
+                      </small>
+                      {resultadosBusqueda.map((cliente) => (
+                        <button
+                          type="button"
+                          key={cliente.id}
+                          disabled={asociando}
+                          onClick={() => void asociarCliente(cliente)}
+                        >
+                          <span className="agregar-deuda-resultado-icono">
+                            {cliente.nombre.charAt(0)}{cliente.apellido.charAt(0)}
+                          </span>
+                          <span>
+                            <strong>{cliente.nombre} {cliente.apellido}</strong>
+                            <small>
+                              {cliente.apodo || cliente.telefono || "Cliente registrado"}
+                            </small>
+                          </span>
+                          <CheckCircle2 size={17} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {errorBuscar && (
+                  <div className="agregar-deuda-error">{errorBuscar}</div>
+                )}
+              </div>
+
+              <div className="agregar-deuda-separador">
+                <span>¿No está registrado?</span>
+              </div>
+
+              <button
+                type="button"
+                className="agregar-deuda-nuevo"
+                onClick={() => {
+                  limpiarModal();
+                  setModalVisible(true);
+                }}
+              >
+                <UserPlus size={18} />
+                <span>
+                  <strong>Crear cliente nuevo</strong>
+                  <small>Se seleccionará automáticamente.</small>
+                </span>
+                <Plus size={17} />
+              </button>
+            </>
+          )}
         </CCardBody>
       </CCard>
 
@@ -329,10 +399,18 @@ export default function AgregarDeuda({
         }}
       >
         <CModalHeader>
-          <CModalTitle>Agregar nuevo cliente</CModalTitle>
+          <CModalTitle>Crear cliente para esta venta</CModalTitle>
         </CModalHeader>
 
         <CModalBody>
+          <div className="agregar-deuda-modal-intro">
+            <UserPlus size={21} />
+            <div>
+              <strong>Solo necesitamos sus datos básicos</strong>
+              <span>Al guardar, quedará seleccionado como titular de la deuda.</span>
+            </div>
+          </div>
+
           {mensajeModal.texto && (
             <div
               className={`alert ${
@@ -343,22 +421,25 @@ export default function AgregarDeuda({
             </div>
           )}
 
-          <div className="mb-3">
-            <CFormLabel>Nombre *</CFormLabel>
-            <CFormInput
-              value={nuevoNombre}
-              onChange={(evento) => setNuevoNombre(evento.target.value)}
-              placeholder="Ej: Juan"
-            />
-          </div>
+          <div className="agregar-deuda-modal-nombres">
+            <div>
+              <CFormLabel>Nombre *</CFormLabel>
+              <CFormInput
+                value={nuevoNombre}
+                onChange={(evento) => setNuevoNombre(evento.target.value)}
+                placeholder="Ej: Juan"
+                autoFocus
+              />
+            </div>
 
-          <div className="mb-3">
-            <CFormLabel>Apellido *</CFormLabel>
-            <CFormInput
-              value={nuevoApellido}
-              onChange={(evento) => setNuevoApellido(evento.target.value)}
-              placeholder="Ej: Pérez"
-            />
+            <div>
+              <CFormLabel>Apellido *</CFormLabel>
+              <CFormInput
+                value={nuevoApellido}
+                onChange={(evento) => setNuevoApellido(evento.target.value)}
+                placeholder="Ej: Pérez"
+              />
+            </div>
           </div>
 
           <div className="mb-3">
@@ -394,8 +475,14 @@ export default function AgregarDeuda({
           >
             Cancelar
           </CButton>
-          <CButton color="primary" onClick={() => void crearCliente()}>
-            Guardar cliente
+          <CButton
+            color="primary"
+            disabled={creandoCliente || asociando}
+            onClick={() => void crearCliente()}
+          >
+            {creandoCliente || asociando
+              ? "Creando cliente..."
+              : "Crear y usar este cliente"}
           </CButton>
         </CModalFooter>
       </CModal>

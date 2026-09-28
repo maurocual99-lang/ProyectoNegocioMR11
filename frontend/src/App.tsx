@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useState,
 } from "react";
@@ -25,15 +27,17 @@ import {
 } from "lucide-react";
 
 import Sidebar from "./SideBar";
-import ProductoCreate from "./Producto/ProductoCreate";
-import Catalogo from "./Producto/CatalogoProducto";
-import EliminarProducto from "./Producto/EliminarProducto";
-import ModificarProducto from "./Producto/ModificarProducto";
-import VentaProducto from "./Producto/VentaProducto";
-import ListaDeudores from "./clienteDeudor/ListaDeudores";
-import Resumenes from "./Resumen/Resumenes";
+import { ConfirmacionVentaProvider } from "./ConfirmacionVenta";
 
 import "./App.css";
+
+const ProductoCreate = lazy(() => import("./Producto/ProductoCreate"));
+const Catalogo = lazy(() => import("./Producto/CatalogoProducto"));
+const EliminarProducto = lazy(() => import("./Producto/EliminarProducto"));
+const ModificarProducto = lazy(() => import("./Producto/ModificarProducto"));
+const VentaProducto = lazy(() => import("./Producto/VentaProducto"));
+const ListaDeudores = lazy(() => import("./clienteDeudor/ListaDeudores"));
+const Resumenes = lazy(() => import("./Resumen/Resumenes"));
 
 type DatosInicio = {
   ventas_hoy: {
@@ -189,7 +193,15 @@ function Layout({
         </button>
 
         <div className="contenido-interior">
-          {children}
+          <Suspense
+            fallback={
+              <div className="pantalla-cargando-seccion">
+                Cargando sección...
+              </div>
+            }
+          >
+            {children}
+          </Suspense>
         </div>
       </main>
     </div>
@@ -923,8 +935,9 @@ export default function App() {
   return (
     <>
       <Actualizador />
-      <BrowserRouter>
-        <Routes>
+      <ConfirmacionVentaProvider>
+        <BrowserRouter>
+          <Routes>
           <Route
             path="/"
             element={
@@ -1017,8 +1030,9 @@ export default function App() {
               </Layout>
             }
           />
-        </Routes>
-      </BrowserRouter>
+          </Routes>
+        </BrowserRouter>
+      </ConfirmacionVentaProvider>
     </>
   );
 }

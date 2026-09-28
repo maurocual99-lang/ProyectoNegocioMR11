@@ -69,7 +69,7 @@ export default function ProductoCreate({ recargar }: Props) {
   const [tipoVenta, setTipoVenta] = useState<TipoVenta>("UNIDAD");
   const [codigoBarra, setCodigoBarra] = useState("");
   const [nombre, setNombre] = useState("");
-  const [categoria, setCategoria] = useState<Categoria>(categorias[0]);
+  const [categoria, setCategoria] = useState<Categoria>("Almacen");
   const [stock, setStock] = useState("");
   const [modoPrecio, setModoPrecio] = useState<ModoPrecio>("CALCULADO");
   const [costo, setCosto] = useState("");
@@ -90,7 +90,7 @@ export default function ProductoCreate({ recargar }: Props) {
     setTipoVenta("UNIDAD");
     setCodigoBarra("");
     setNombre("");
-    setCategoria(categorias[0]);
+    setCategoria("Almacen");
     setStock("");
     setModoPrecio("CALCULADO");
     setCosto("");

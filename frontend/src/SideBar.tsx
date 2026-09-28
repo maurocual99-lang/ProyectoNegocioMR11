@@ -4,7 +4,19 @@ import {
   Users,
   ShoppingCart,
   BarChart3,
+  LogOut,
 } from "lucide-react";
+
+import {
+  CButton,
+  CModal,
+  CModalBody,
+  CModalFooter,
+  CModalHeader,
+  CModalTitle,
+} from "@coreui/react";
+
+import { useState } from "react";
 
 import {
   useLocation,
@@ -15,6 +27,7 @@ import logoNegocio
   from "../imagenes/ChatGPT Image 20 jul 2026, 11_47_32.png";
 
 import "./SideBar.css";
+import { useConfirmacionVenta } from "./ConfirmacionVenta";
 
 
 interface SidebarProps {
@@ -31,6 +44,12 @@ export default function Sidebar({
   setIsOpen,
 }: SidebarProps) {
 
+  const [rutaPendiente, setRutaPendiente] =
+    useState<string | null>(null);
+
+  const { ventaEnCurso } =
+    useConfirmacionVenta();
+
   const navigate =
     useNavigate();
 
@@ -39,6 +58,33 @@ export default function Sidebar({
 
 
   function irA(
+    ruta: string
+  ) {
+
+    if (
+      ruta === location.pathname
+    ) {
+      return;
+    }
+
+    if (
+      location.pathname === "/caja" &&
+      ventaEnCurso
+    ) {
+      setRutaPendiente(
+        ruta
+      );
+      return;
+    }
+
+    navegarA(
+      ruta
+    );
+
+  }
+
+
+  function navegarA(
     ruta: string
   ) {
 
@@ -57,6 +103,23 @@ export default function Sidebar({
       );
 
     }
+
+  }
+
+
+  function confirmarSalida() {
+
+    if (!rutaPendiente) {
+      return;
+    }
+
+    navegarA(
+      rutaPendiente
+    );
+
+    setRutaPendiente(
+      null
+    );
 
   }
 
@@ -148,6 +211,7 @@ export default function Sidebar({
 
   return (
 
+    <>
     <aside
       className={`mr11-sidebar ${
         isOpen
@@ -265,6 +329,39 @@ export default function Sidebar({
       </div>
 
     </aside>
+
+    <CModal
+      visible={rutaPendiente !== null}
+      alignment="center"
+      backdrop="static"
+      onClose={() => setRutaPendiente(null)}
+    >
+      <CModalHeader>
+        <CModalTitle>¿Salir de la venta?</CModalTitle>
+      </CModalHeader>
+
+      <CModalBody>
+        <div className="d-flex align-items-start gap-3">
+          <LogOut size={24} className="text-warning flex-shrink-0 mt-1" />
+          <div>
+            <strong className="d-block mb-1">Hay una venta sin finalizar</strong>
+            <span className="text-body-secondary">
+              Si salís ahora, vas a abandonar los productos cargados en esta venta.
+            </span>
+          </div>
+        </div>
+      </CModalBody>
+
+      <CModalFooter>
+        <CButton color="secondary" variant="ghost" onClick={() => setRutaPendiente(null)}>
+          Continuar la venta
+        </CButton>
+        <CButton color="primary" onClick={confirmarSalida}>
+          Salir de todos modos
+        </CButton>
+      </CModalFooter>
+    </CModal>
+    </>
 
   );
 

@@ -8,6 +8,7 @@ import {
 import {
   Barcode,
   Boxes,
+  Calculator,
   DollarSign,
   Package,
   Pencil,
@@ -54,6 +55,11 @@ type Categoria =
 type TipoVenta =
   | "UNIDAD"
   | "PESO";
+
+
+type ModoPrecio =
+  | "CALCULADO"
+  | "MANUAL";
 
 
 interface Producto {
@@ -139,6 +145,24 @@ function ModificarProducto({
 
 
   const [
+    modoPrecio,
+    setModoPrecio,
+  ] =
+    useState<ModoPrecio>(
+      "CALCULADO"
+    );
+
+
+  const [
+    precioManual,
+    setPrecioManual,
+  ] =
+    useState(
+      ""
+    );
+
+
+  const [
     stock,
     setStock,
   ] =
@@ -194,7 +218,7 @@ function ModificarProducto({
     );
 
 
-  const precioFinal =
+  const precioCalculado =
     useMemo(
       () => {
 
@@ -227,6 +251,16 @@ function ModificarProducto({
         ganancia,
       ]
     );
+
+
+  const precioFinal =
+    modoPrecio ===
+    "MANUAL"
+      ? Number(
+          precioManual ||
+          0
+        )
+      : precioCalculado;
 
 
   function cargarDatos() {
@@ -266,6 +300,18 @@ function ModificarProducto({
 
     setGanancia(
       gananciaInicial
+    );
+
+
+    setModoPrecio(
+      "CALCULADO"
+    );
+
+
+    setPrecioManual(
+      String(
+        precioGuardado
+      )
     );
 
 
@@ -403,9 +449,9 @@ function ModificarProducto({
 
 
     if (
-      costo < 0
-      ||
-      ganancia < 0
+      !Number.isFinite(
+        stock
+      )
       ||
       stock < 0
     ) {
@@ -415,7 +461,60 @@ function ModificarProducto({
           "danger",
 
         texto:
-          "Costo, ganancia y stock no pueden ser negativos.",
+          "El stock debe ser un número válido y no puede ser negativo.",
+      });
+
+      return;
+
+    }
+
+
+    if (
+      modoPrecio ===
+      "CALCULADO"
+      &&
+      (
+        !Number.isFinite(
+          costo
+        )
+        ||
+        !Number.isFinite(
+          ganancia
+        )
+        ||
+        costo < 0
+        ||
+        ganancia < 0
+      )
+    ) {
+
+      setMensaje({
+        tipo:
+          "danger",
+
+        texto:
+          "Costo y ganancia deben ser números válidos y no pueden ser negativos.",
+      });
+
+      return;
+
+    }
+
+
+    if (
+      !Number.isFinite(
+        precioFinal
+      )
+      ||
+      precioFinal <= 0
+    ) {
+
+      setMensaje({
+        tipo:
+          "danger",
+
+        texto:
+          "El precio de venta debe ser mayor que cero.",
       });
 
       return;
@@ -939,96 +1038,128 @@ function ModificarProducto({
               </div>
 
 
-              <div
-                className="
-                  col-12
-                  col-md-6
-                "
-              >
+              <div className="col-12">
 
-                <CFormLabel>
-                  Costo del Producto ($)
-                </CFormLabel>
+                <fieldset className="producto-precio-panel">
 
-                <CInputGroup>
+                  <legend>
+                    ¿Cómo querés definir el precio?
+                  </legend>
 
-                  <CInputGroupText>
+                  <div className="producto-modo-precio">
 
-                    <DollarSign
-                      size={
-                        16
+                    <button
+                      type="button"
+                      className={
+                        modoPrecio === "CALCULADO"
+                          ? "activo"
+                          : ""
                       }
-                    />
-
-                  </CInputGroupText>
-
-                  <CFormInput
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={
-                      costo
-                    }
-                    onChange={(
-                      event:
-                        ChangeEvent<HTMLInputElement>
-                    ) =>
-                      setCosto(
-                        Number(
-                          event.target.value
-                        )
-                      )
-                    }
-                  />
-
-                </CInputGroup>
-
-              </div>
-
-
-              <div
-                className="
-                  col-12
-                  col-md-6
-                "
-              >
-
-                <CFormLabel>
-                  Ganancia (%)
-                </CFormLabel>
-
-                <CInputGroup>
-
-                  <CInputGroupText>
-
-                    <Percent
-                      size={
-                        16
+                      onClick={() =>
+                        setModoPrecio("CALCULADO")
                       }
-                    />
+                    >
+                      <Calculator size={18} />
+                      Calcular con costo y ganancia
+                    </button>
 
-                  </CInputGroupText>
+                    <button
+                      type="button"
+                      className={
+                        modoPrecio === "MANUAL"
+                          ? "activo"
+                          : ""
+                      }
+                      onClick={() =>
+                        setModoPrecio("MANUAL")
+                      }
+                    >
+                      <DollarSign size={18} />
+                      Escribir precio de venta
+                    </button>
 
-                  <CFormInput
-                    type="number"
-                    min="0"
-                    step="0.1"
-                    value={
-                      ganancia
-                    }
-                    onChange={(
-                      event:
-                        ChangeEvent<HTMLInputElement>
-                    ) =>
-                      setGanancia(
-                        Number(
-                          event.target.value
-                        )
+                  </div>
+
+                  {
+                    modoPrecio === "CALCULADO"
+                      ? (
+
+                        <div className="producto-precio-grid">
+
+                          <div className="producto-campo">
+                            <CFormLabel>
+                              Costo del producto
+                            </CFormLabel>
+                            <CInputGroup>
+                              <CInputGroupText>
+                                <DollarSign size={16} />
+                              </CInputGroupText>
+                              <CFormInput
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={costo}
+                                onChange={(event) =>
+                                  setCosto(Number(event.target.value))
+                                }
+                              />
+                            </CInputGroup>
+                          </div>
+
+                          <div className="producto-campo">
+                            <CFormLabel>
+                              Ganancia (%)
+                            </CFormLabel>
+                            <CInputGroup>
+                              <CInputGroupText>
+                                <Percent size={16} />
+                              </CInputGroupText>
+                              <CFormInput
+                                type="number"
+                                min="0"
+                                step="0.1"
+                                value={ganancia}
+                                onChange={(event) =>
+                                  setGanancia(Number(event.target.value))
+                                }
+                              />
+                            </CInputGroup>
+                          </div>
+
+                        </div>
+
                       )
-                    }
-                  />
+                      : (
 
-                </CInputGroup>
+                        <div className="producto-campo">
+                          <CFormLabel>
+                            {
+                              tipoVenta === "PESO"
+                                ? "Precio de venta por kg"
+                                : "Precio de venta por unidad"
+                            }
+                          </CFormLabel>
+                          <CInputGroup>
+                            <CInputGroupText>
+                              <DollarSign size={16} />
+                            </CInputGroupText>
+                            <CFormInput
+                              type="number"
+                              min="0.01"
+                              step="0.01"
+                              value={precioManual}
+                              onChange={(event) =>
+                                setPrecioManual(event.target.value)
+                              }
+                              placeholder="0,00"
+                            />
+                          </CInputGroup>
+                        </div>
+
+                      )
+                  }
+
+                </fieldset>
 
               </div>
 

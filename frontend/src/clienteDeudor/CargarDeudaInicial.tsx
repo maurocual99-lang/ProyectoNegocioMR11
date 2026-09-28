@@ -24,8 +24,9 @@ interface Cliente {
 
 interface Props {
   visible: boolean;
+  modoInicial?: "existente" | "nuevo";
   onClose: () => void;
-  onCreada: () => void | Promise<void>;
+  onCreada: (modo: "existente" | "nuevo") => void | Promise<void>;
 }
 
 const API_URL = "http://127.0.0.1:3000";
@@ -38,6 +39,7 @@ function fechaHoy() {
 
 export default function CargarDeudaInicial({
   visible,
+  modoInicial = "existente",
   onClose,
   onCreada,
 }: Props) {
@@ -84,7 +86,11 @@ export default function CargarDeudaInicial({
         );
         setClientes(lista);
         setClienteId(lista[0] ? String(lista[0].id) : "");
-        setModo(lista.length > 0 ? "existente" : "nuevo");
+        setModo(
+          modoInicial === "nuevo" || lista.length === 0
+            ? "nuevo"
+            : "existente"
+        );
       })
       .catch((err) => {
         console.error(err);
@@ -93,7 +99,7 @@ export default function CargarDeudaInicial({
         );
       })
       .finally(() => setCargandoClientes(false));
-  }, [visible]);
+  }, [visible, modoInicial]);
 
   async function guardar() {
     setError("");
@@ -142,7 +148,7 @@ export default function CargarDeudaInicial({
         throw new Error(data?.mensaje || "No se pudo registrar la deuda.");
       }
 
-      await onCreada();
+      await onCreada(modo);
       onClose();
     } catch (err) {
       console.error(err);
@@ -155,16 +161,22 @@ export default function CargarDeudaInicial({
   return (
     <CModal visible={visible} alignment="center" onClose={onClose}>
       <CModalHeader>
-        <CModalTitle>Cargar deuda anterior</CModalTitle>
+        <CModalTitle>
+          {modo === "nuevo" ? "Registrar nuevo deudor" : "Cargar deuda anterior"}
+        </CModalTitle>
       </CModalHeader>
 
       <CModalBody>
         <div className="deuda-inicial-intro">
           <CircleDollarSign size={23} />
           <div>
-            <strong>Saldo con el que comienza el cliente</strong>
+            <strong>
+              {modo === "nuevo"
+                ? "Creá el cliente y anotá lo que debe"
+                : "Saldo con el que comienza el cliente"}
+            </strong>
             <span>
-              No se contará como una venta nueva ni modificará el stock.
+              Se registrará la deuda sin contarla como una venta nueva ni modificar el stock.
             </span>
           </div>
         </div>
@@ -214,25 +226,25 @@ export default function CargarDeudaInicial({
               <CFormLabel>Nombre *</CFormLabel>
               <CFormInput
                 value={nombre}
-                maxLength={15}
                 onChange={(evento) => setNombre(evento.target.value)}
+                placeholder="Ej: Juan"
+                autoFocus
               />
             </div>
             <div>
               <CFormLabel>Apellido *</CFormLabel>
               <CFormInput
                 value={apellido}
-                maxLength={15}
                 onChange={(evento) => setApellido(evento.target.value)}
+                placeholder="Ej: Pérez"
               />
             </div>
             <div>
               <CFormLabel>Apodo</CFormLabel>
               <CFormInput
                 value={apodo}
-                maxLength={15}
                 onChange={(evento) => setApodo(evento.target.value)}
-                placeholder="Opcional"
+                placeholder="Cómo lo conocés (opcional)"
               />
             </div>
             <div>
@@ -293,7 +305,11 @@ export default function CargarDeudaInicial({
           Cancelar
         </CButton>
         <CButton color="primary" disabled={guardando} onClick={() => void guardar()}>
-          {guardando ? "Guardando..." : "Registrar deuda"}
+          {guardando
+            ? "Guardando..."
+            : modo === "nuevo"
+              ? "Crear deudor y registrar deuda"
+              : "Registrar deuda"}
         </CButton>
       </CModalFooter>
     </CModal>

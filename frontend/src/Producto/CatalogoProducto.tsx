@@ -1160,7 +1160,11 @@ function Catalogo() {
 
           <CCardBody>
 
-            <CForm>
+            <CForm
+              onSubmit={(event) => {
+                event.preventDefault();
+              }}
+            >
 
               <div
                 className="
@@ -1277,6 +1281,11 @@ function Catalogo() {
 
                       }}
                       placeholder="Buscar por nombre o código..."
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") {
+                          event.preventDefault();
+                        }
+                      }}
                     />
 
                   </CInputGroup>

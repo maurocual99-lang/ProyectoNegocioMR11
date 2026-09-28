@@ -26,10 +26,10 @@ import {
   Plus,
   ReceiptText,
   User,
+  UserPlus,
   WalletCards,
 } from "lucide-react";
 
-import { generarComprobantePagoPDF } from "../GeneradorPDF";
 import CargarDeudaInicial from "./CargarDeudaInicial";
 import EditarCliente, { type ClienteEditable } from "./EditarCliente";
 import "./ListaDeudores.css";
@@ -132,6 +132,8 @@ export default function ListaDeudores() {
   const [montoUltimoPago, setMontoUltimoPago] = useState(0);
   const [pdfGenerado, setPdfGenerado] = useState(false);
   const [mostrarDeudaInicial, setMostrarDeudaInicial] = useState(false);
+  const [modoDeudaInicial, setModoDeudaInicial] =
+    useState<"existente" | "nuevo">("existente");
   const [mensajeDeudaInicial, setMensajeDeudaInicial] = useState("");
   const [ultimoClientePago, setUltimoClientePago] = useState<Cliente | null>(null);
   const [saldoUltimoPago, setSaldoUltimoPago] = useState(0);
@@ -372,6 +374,7 @@ export default function ListaDeudores() {
       let generado = false;
 
       try {
+        const { generarComprobantePagoPDF } = await import("../GeneradorPDF");
         await generarComprobantePagoPDF(
           {
             id: clienteSeleccionado.id,
@@ -570,9 +573,14 @@ export default function ListaDeudores() {
   const modalDeudaInicial = (
     <CargarDeudaInicial
       visible={mostrarDeudaInicial}
+      modoInicial={modoDeudaInicial}
       onClose={() => setMostrarDeudaInicial(false)}
-      onCreada={async () => {
-        setMensajeDeudaInicial("La deuda anterior se registró correctamente.");
+      onCreada={async (modo) => {
+        setMensajeDeudaInicial(
+          modo === "nuevo"
+            ? "El nuevo deudor se registró correctamente."
+            : "La deuda anterior se registró correctamente."
+        );
         await cargarClientes();
       }}
     />
@@ -634,6 +642,21 @@ export default function ListaDeudores() {
                     className="deudores-cargar-inicial"
                     onClick={() => {
                       setMensajeDeudaInicial("");
+                      setModoDeudaInicial("nuevo");
+                      setMostrarDeudaInicial(true);
+                    }}
+                  >
+                    <UserPlus size={17} />
+                    Nuevo deudor
+                  </CButton>
+
+                  <CButton
+                    color="secondary"
+                    variant="outline"
+                    className="deudores-cargar-inicial"
+                    onClick={() => {
+                      setMensajeDeudaInicial("");
+                      setModoDeudaInicial("existente");
                       setMostrarDeudaInicial(true);
                     }}
                   >

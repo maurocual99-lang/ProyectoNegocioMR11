@@ -249,7 +249,8 @@ async function eliminarProductoPorId(
         UPDATE producto
 
         SET
-          activo = FALSE
+          activo = FALSE,
+          stock = 0
 
         WHERE
           id = $1
@@ -292,7 +293,8 @@ async function eliminarProducto(
         UPDATE producto
 
         SET
-          activo = FALSE
+          activo = FALSE,
+          stock = 0
 
         WHERE
           codigo_barra = $1

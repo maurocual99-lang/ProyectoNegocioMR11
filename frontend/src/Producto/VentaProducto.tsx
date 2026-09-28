@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
 import {
   Barcode,
+  CheckCircle2,
   DollarSign,
+  HandCoins,
   Minus,
   Plus,
   Scale,
@@ -33,7 +35,10 @@ import {
 } from "@coreui/react";
 
 import ModalExito from "../ModalExito";
-import AgregarDeuda from "../clienteDeudor/AgregarDeuda";
+import AgregarDeuda, {
+  type ClienteDeuda,
+} from "../clienteDeudor/AgregarDeuda";
+import { useConfirmacionVenta } from "../ConfirmacionVenta";
 import "./VentaProducto.css";
 
 const API_URL = "http://127.0.0.1:3000";
@@ -88,13 +93,18 @@ function esCategoriaPorPeso(categoria: string) {
 }
 
 function VentaProducto() {
+  const { setVentaEnCurso } = useConfirmacionVenta();
   const [ventaId, setVentaId] = useState<number | null>(null);
   const [codigoBarra, setCodigoBarra] = useState("");
   const [detalle, setDetalle] = useState<DetalleItem[]>([]);
   const [total, setTotal] = useState(0);
   const [montoPagadoInicial, setMontoPagadoInicial] = useState(0);
   const [dejaSaldoPendiente, setDejaSaldoPendiente] = useState(false);
-  const [clienteDeudaSeleccionado, setClienteDeudaSeleccionado] = useState(false);
+  const [mostrarModalDeuda, setMostrarModalDeuda] = useState(false);
+  const [deudaConfigurada, setDeudaConfigurada] = useState(false);
+  const [reinicioClienteDeuda, setReinicioClienteDeuda] = useState(0);
+  const [clienteDeudaSeleccionado, setClienteDeudaSeleccionado] =
+    useState<ClienteDeuda | null>(null);
   const [cantidadProductos, setCantidadProductos] = useState(0);
   const [cantidadUnidades, setCantidadUnidades] = useState(0);
   const [pesoTotalKg, setPesoTotalKg] = useState(0);
@@ -108,6 +118,26 @@ function VentaProducto() {
   const [cargandoProductosPeso, setCargandoProductosPeso] = useState(false);
   const [guardandoPeso, setGuardandoPeso] = useState(false);
   const [errorPeso, setErrorPeso] = useState("");
+
+  const hayVentaEnCurso = ventaId !== null && detalle.length > 0;
+
+  useEffect(() => {
+    setVentaEnCurso(hayVentaEnCurso);
+
+    return () => setVentaEnCurso(false);
+  }, [hayVentaEnCurso, setVentaEnCurso]);
+
+  useEffect(() => {
+    if (!hayVentaEnCurso) return;
+
+    const confirmarCierre = (evento: BeforeUnloadEvent) => {
+      evento.preventDefault();
+      evento.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", confirmarCierre);
+    return () => window.removeEventListener("beforeunload", confirmarCierre);
+  }, [hayVentaEnCurso]);
 
   const productosPesoFiltrados = useMemo(() => {
     const busqueda = normalizarTexto(busquedaPeso);
@@ -267,9 +297,7 @@ function VentaProducto() {
   function handleKeyDown(evento: KeyboardEvent<HTMLInputElement>) {
     if (evento.key === "Enter") {
       evento.preventDefault();
-      const codigo = codigoBarra;
-      setCodigoBarra("");
-      void escanear(codigo);
+      void escanear(codigoBarra);
     }
   }
 
@@ -517,7 +545,10 @@ function VentaProducto() {
     setTotal(0);
     setMontoPagadoInicial(0);
     setDejaSaldoPendiente(false);
-    setClienteDeudaSeleccionado(false);
+    setMostrarModalDeuda(false);
+    setDeudaConfigurada(false);
+    setReinicioClienteDeuda((valor) => valor + 1);
+    setClienteDeudaSeleccionado(null);
     setCantidadProductos(0);
     setCantidadUnidades(0);
     setPesoTotalKg(0);
@@ -530,16 +561,24 @@ function VentaProducto() {
   }
 
   function activarSaldoPendiente() {
-    setDejaSaldoPendiente(true);
-    setMontoPagadoInicial(0);
-    setClienteDeudaSeleccionado(false);
+    if (!dejaSaldoPendiente) {
+      setDejaSaldoPendiente(true);
+      setMontoPagadoInicial(0);
+      setClienteDeudaSeleccionado(null);
+      setDeudaConfigurada(false);
+    }
+
+    setMostrarModalDeuda(true);
     setError("");
   }
 
   function seleccionarPagoCompleto() {
     setDejaSaldoPendiente(false);
+    setMostrarModalDeuda(false);
+    setDeudaConfigurada(false);
+    setReinicioClienteDeuda((valor) => valor + 1);
     setMontoPagadoInicial(0);
-    setClienteDeudaSeleccionado(false);
+    setClienteDeudaSeleccionado(null);
     setError("");
 
     if (ventaId) {
@@ -547,6 +586,23 @@ function VentaProducto() {
         method: "DELETE",
       }).catch((errorEliminar) => console.error(errorEliminar));
     }
+  }
+
+  function cerrarModalDeuda() {
+    setMostrarModalDeuda(false);
+
+    if (!deudaConfigurada) {
+      seleccionarPagoCompleto();
+    }
+  }
+
+  function confirmarDeuda() {
+    if (!clienteDeudaSeleccionado) {
+      return;
+    }
+
+    setDeudaConfigurada(true);
+    setMostrarModalDeuda(false);
   }
 
   function cambiarMontoPagado(valor: string) {
@@ -783,7 +839,7 @@ function VentaProducto() {
 
                 <div className="venta-forma-pago">
                   <strong className="venta-forma-pago-titulo">
-                    ¿Cómo paga esta venta?
+                    Forma de pago
                   </strong>
 
                   <div className="venta-forma-pago-opciones">
@@ -791,74 +847,42 @@ function VentaProducto() {
                       type="button"
                       className={!dejaSaldoPendiente ? "activo" : ""}
                       onClick={seleccionarPagoCompleto}
+                      aria-pressed={!dejaSaldoPendiente}
                     >
-                      Paga todo
+                      <CheckCircle2 size={20} />
+                      <span>
+                        <strong>Pagó todo</strong>
+                      </span>
                     </button>
                     <button
                       type="button"
                       className={dejaSaldoPendiente ? "activo deuda" : ""}
                       onClick={activarSaldoPendiente}
+                      aria-pressed={dejaSaldoPendiente}
                     >
-                      Paga una parte
+                      <HandCoins size={20} />
+                      <span>
+                        <strong>Queda debiendo</strong>
+                      </span>
                     </button>
                   </div>
 
-                  {dejaSaldoPendiente && (
-                    <div className="venta-pago-parcial-visible">
-                      <div className="venta-pago-atajos">
-                        <button
-                          type="button"
-                          onClick={() => cambiarMontoPagado("0")}
-                        >
-                          No paga ahora
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            cambiarMontoPagado((total / 2).toFixed(2))
-                          }
-                        >
-                          Paga la mitad
-                        </button>
+                  {dejaSaldoPendiente && deudaConfigurada && (
+                    <div className="venta-deuda-configurada">
+                      <div>
+                        <span>Queda debiendo</span>
+                        <strong>
+                          {clienteDeudaSeleccionado?.nombre}{" "}
+                          {clienteDeudaSeleccionado?.apellido}
+                        </strong>
+                        <small>${formatearDinero(saldoPendiente)}</small>
                       </div>
-
-                      <CFormLabel htmlFor="monto-pagado-visible">
-                        Otro monto que paga ahora
-                      </CFormLabel>
-                      <CInputGroup size="sm">
-                        <CInputGroupText>$</CInputGroupText>
-                        <CFormInput
-                          id="monto-pagado-visible"
-                          type="number"
-                          min="0"
-                          max={total}
-                          step="0.01"
-                          value={montoPagadoInicial}
-                          onChange={(evento) =>
-                            cambiarMontoPagado(evento.target.value)
-                          }
-                        />
-                      </CInputGroup>
-
-                      <div className="venta-pago-resultado">
-                        <span>Queda pendiente</span>
-                        <strong>${formatearDinero(saldoPendiente)}</strong>
-                      </div>
+                      <button type="button" onClick={activarSaldoPendiente}>
+                        Editar
+                      </button>
                     </div>
                   )}
                 </div>
-
-                {dejaSaldoPendiente && (
-                  <div
-                    className={`venta-cliente-aviso ${
-                      clienteDeudaSeleccionado ? "listo" : ""
-                    }`}
-                  >
-                    {clienteDeudaSeleccionado
-                      ? "Cliente seleccionado. Ya podés finalizar."
-                      : "Seleccioná abajo el cliente que quedará debiendo."}
-                  </div>
-                )}
 
                 <ModalExito
                   onEnviar={finalizarVenta}
@@ -866,7 +890,8 @@ function VentaProducto() {
                   desactivado={
                     !ventaId ||
                     detalle.length === 0 ||
-                    (dejaSaldoPendiente && !clienteDeudaSeleccionado)
+                    (dejaSaldoPendiente &&
+                      (!clienteDeudaSeleccionado || !deudaConfigurada))
                   }
                   textoBoton="Finalizar Venta"
                   variante="success"
@@ -875,17 +900,96 @@ function VentaProducto() {
               </CCardBody>
             </CCard>
 
-            {dejaSaldoPendiente && (
-              <div className="venta-deuda-panel">
-                <AgregarDeuda
-                  ventaId={ventaId}
-                  onClienteSeleccionadoChange={setClienteDeudaSeleccionado}
-                />
-              </div>
-            )}
           </aside>
         </div>
       </div>
+
+      <CModal
+        visible={mostrarModalDeuda}
+        onClose={cerrarModalDeuda}
+        alignment="center"
+        size="lg"
+        backdrop="static"
+        className="venta-deuda-modal"
+      >
+        <CModalHeader>
+          <CModalTitle>Anotar deuda de esta venta</CModalTitle>
+        </CModalHeader>
+
+        <CModalBody>
+          <div className="venta-deuda-modal-intro">
+            <HandCoins size={22} />
+            <div>
+              <strong>Total de la venta: ${formatearDinero(total)}</strong>
+              <span>Indicá cuánto entrega ahora y quién queda debiendo.</span>
+            </div>
+          </div>
+
+          <div className="venta-pago-parcial-visible">
+            <CFormLabel htmlFor="monto-pagado-visible">
+              ¿Cuánto entrega ahora?
+            </CFormLabel>
+            <CInputGroup>
+              <CInputGroupText>$</CInputGroupText>
+              <CFormInput
+                id="monto-pagado-visible"
+                type="number"
+                min="0"
+                max={total}
+                step="0.01"
+                value={montoPagadoInicial}
+                onChange={(evento) => cambiarMontoPagado(evento.target.value)}
+                onFocus={(evento) => evento.currentTarget.select()}
+                inputMode="decimal"
+                autoFocus
+              />
+            </CInputGroup>
+
+            <div className="venta-pago-atajos">
+              <button type="button" onClick={() => cambiarMontoPagado("0")}>
+                No entrega ahora
+              </button>
+              <button
+                type="button"
+                onClick={() => cambiarMontoPagado((total / 2).toFixed(2))}
+              >
+                Entrega la mitad
+              </button>
+            </div>
+
+            <div className="venta-pago-resultado">
+              <span>Deuda que se anotará</span>
+              <strong>${formatearDinero(saldoPendiente)}</strong>
+            </div>
+          </div>
+
+          <div className="venta-cliente-modal">
+            <AgregarDeuda
+              ventaId={ventaId}
+              reiniciarToken={reinicioClienteDeuda}
+              onClienteSeleccionadoChange={setClienteDeudaSeleccionado}
+            />
+          </div>
+        </CModalBody>
+
+        <CModalFooter>
+          <CButton color="secondary" variant="ghost" onClick={cerrarModalDeuda}>
+            Cancelar
+          </CButton>
+          <CButton
+            color="warning"
+            disabled={!clienteDeudaSeleccionado}
+            onClick={confirmarDeuda}
+          >
+            {clienteDeudaSeleccionado
+              ? `Confirmar deuda de ${
+                  clienteDeudaSeleccionado.apodo ||
+                  clienteDeudaSeleccionado.nombre
+                }`
+              : "Seleccioná un cliente"}
+          </CButton>
+        </CModalFooter>
+      </CModal>
 
       <CModal
         visible={mostrarPeso}
