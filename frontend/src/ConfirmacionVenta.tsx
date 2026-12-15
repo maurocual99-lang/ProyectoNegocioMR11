@@ -11,15 +11,24 @@ import {
 interface ConfirmacionVentaContexto {
   ventaEnCurso: boolean;
   setVentaEnCurso: Dispatch<SetStateAction<boolean>>;
+  /** Ruta a la que se quiere ir mientras se confirma el abandono de la venta. */
+  rutaPendiente: string | null;
+  setRutaPendiente: Dispatch<SetStateAction<string | null>>;
 }
 
 const ConfirmacionVentaContext = createContext<ConfirmacionVentaContexto | null>(null);
 
 export function ConfirmacionVentaProvider({ children }: { children: ReactNode }) {
   const [ventaEnCurso, setVentaEnCurso] = useState(false);
+  const [rutaPendiente, setRutaPendiente] = useState<string | null>(null);
   const valor = useMemo(
-    () => ({ ventaEnCurso, setVentaEnCurso }),
-    [ventaEnCurso]
+    () => ({
+      ventaEnCurso,
+      setVentaEnCurso,
+      rutaPendiente,
+      setRutaPendiente,
+    }),
+    [ventaEnCurso, rutaPendiente]
   );
 
   return (

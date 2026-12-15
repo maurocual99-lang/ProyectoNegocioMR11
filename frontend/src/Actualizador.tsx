@@ -7,6 +7,17 @@ import "./Actualizador.css";
 
 type EstadoActualizacion = "disponible" | "descargando" | "error";
 
+function describirError(error: unknown) {
+  const detalle = error instanceof Error ? error.message : String(error);
+
+  // El servidor respondió, pero el instalador no está en la dirección publicada.
+  if (/\b404\b/.test(detalle)) {
+    return "El instalador de esta versión no está publicado correctamente. No es un problema de tu conexión: avisá a quien publica las actualizaciones. (Error 404)";
+  }
+
+  return `No se pudo completar la actualización. Revisá la conexión e intentá nuevamente. (Detalle: ${detalle})`;
+}
+
 export default function Actualizador() {
   const [actualizacion, setActualizacion] = useState<Update | null>(null);
   const [estado, setEstado] = useState<EstadoActualizacion>("disponible");
@@ -87,9 +98,7 @@ export default function Actualizador() {
     } catch (error) {
       console.error("No se pudo instalar la actualización:", error);
       setEstado("error");
-      setDetalleError(
-        "No se pudo completar la descarga. Revisá la conexión e intentá nuevamente."
-      );
+      setDetalleError(describirError(error));
     }
   }
 

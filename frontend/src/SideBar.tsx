@@ -16,8 +16,6 @@ import {
   CModalTitle,
 } from "@coreui/react";
 
-import { useState } from "react";
-
 import {
   useLocation,
   useNavigate,
@@ -44,10 +42,11 @@ export default function Sidebar({
   setIsOpen,
 }: SidebarProps) {
 
-  const [rutaPendiente, setRutaPendiente] =
-    useState<string | null>(null);
-
-  const { ventaEnCurso } =
+  const {
+    ventaEnCurso,
+    rutaPendiente,
+    setRutaPendiente,
+  } =
     useConfirmacionVenta();
 
   const navigate =

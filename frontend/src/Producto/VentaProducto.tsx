@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Barcode,
   CheckCircle2,
   DollarSign,
   HandCoins,
+  LogOut,
   Minus,
   Plus,
   Scale,
   Search,
   Trash2,
+  XCircle,
 } from "lucide-react";
 import {
   CButton,
@@ -93,7 +96,9 @@ function esCategoriaPorPeso(categoria: string) {
 }
 
 function VentaProducto() {
-  const { setVentaEnCurso } = useConfirmacionVenta();
+  const navigate = useNavigate();
+  const { setVentaEnCurso, setRutaPendiente } = useConfirmacionVenta();
+  const [confirmarCancelacion, setConfirmarCancelacion] = useState(false);
   const [ventaId, setVentaId] = useState<number | null>(null);
   const [codigoBarra, setCodigoBarra] = useState("");
   const [detalle, setDetalle] = useState<DetalleItem[]>([]);
@@ -297,7 +302,10 @@ function VentaProducto() {
   function handleKeyDown(evento: KeyboardEvent<HTMLInputElement>) {
     if (evento.key === "Enter") {
       evento.preventDefault();
-      void escanear(codigoBarra);
+      // Vaciar antes de enviar: el lector escribe el próximo código a continuación.
+      const codigo = codigoBarra;
+      setCodigoBarra("");
+      void escanear(codigo);
     }
   }
 
@@ -560,6 +568,22 @@ function VentaProducto() {
     setErrorPeso("");
   }
 
+  function salirDeVentas() {
+    if (hayVentaEnCurso) {
+      // El menú lateral muestra la confirmación y navega si se acepta.
+      setRutaPendiente("/");
+      return;
+    }
+
+    navigate("/");
+  }
+
+  function cancelarVenta() {
+    // Una venta sin finalizar no descuenta stock ni suma en caja o deudas.
+    limpiarVenta();
+    setConfirmarCancelacion(false);
+  }
+
   function activarSaldoPendiente() {
     if (!dejaSaldoPendiente) {
       setDejaSaldoPendiente(true);
@@ -633,6 +657,29 @@ function VentaProducto() {
             <p>
               Escaneá productos o agregá frutas, verduras y fiambres por peso.
             </p>
+          </div>
+
+          <div className="venta-page-acciones">
+            <CButton
+              type="button"
+              color="danger"
+              variant="outline"
+              disabled={!hayVentaEnCurso}
+              onClick={() => setConfirmarCancelacion(true)}
+            >
+              <XCircle size={18} />
+              Cancelar venta
+            </CButton>
+
+            <CButton
+              type="button"
+              color="secondary"
+              variant="outline"
+              onClick={salirDeVentas}
+            >
+              <LogOut size={18} />
+              Salir
+            </CButton>
           </div>
         </header>
 
@@ -903,6 +950,36 @@ function VentaProducto() {
           </aside>
         </div>
       </div>
+
+      <CModal
+        visible={confirmarCancelacion}
+        onClose={() => setConfirmarCancelacion(false)}
+        alignment="center"
+        backdrop="static"
+      >
+        <CModalHeader>
+          <CModalTitle>¿Cancelar la venta?</CModalTitle>
+        </CModalHeader>
+
+        <CModalBody>
+          Se van a quitar todos los productos cargados (total: $
+          {formatearDinero(total)}) y vas a poder empezar una venta nueva. El
+          stock no cambia.
+        </CModalBody>
+
+        <CModalFooter>
+          <CButton
+            color="secondary"
+            variant="ghost"
+            onClick={() => setConfirmarCancelacion(false)}
+          >
+            Continuar la venta
+          </CButton>
+          <CButton color="danger" onClick={cancelarVenta}>
+            Sí, cancelar venta
+          </CButton>
+        </CModalFooter>
+      </CModal>
 
       <CModal
         visible={mostrarModalDeuda}

@@ -26,6 +26,20 @@
   font-size: 0.9rem;
 }
 
+.venta-page-acciones {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.venta-page-acciones .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
 .venta-agregar-card,
 .venta-productos-card,
 .venta-resumen-card {
