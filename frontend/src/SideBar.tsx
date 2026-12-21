@@ -5,6 +5,7 @@ import {
   ShoppingCart,
   BarChart3,
   LogOut,
+  ChevronLeft,
 } from "lucide-react";
 
 import {
@@ -22,7 +23,7 @@ import {
 } from "react-router-dom";
 
 import logoNegocio
-  from "../imagenes/ChatGPT Image 20 jul 2026, 11_47_32.png";
+  from "../imagenes/logo-mr11.png";
 
 import "./SideBar.css";
 import {
@@ -247,6 +248,7 @@ export default function Sidebar({
 
       </div>
 
+      <div className="mr11-sidebar-separador" />
 
       <nav
         className="
@@ -327,13 +329,24 @@ export default function Sidebar({
         "
       >
 
-        <strong>
-          Mini Mercado Ruta 11
-        </strong>
+        <div className="mr11-sidebar-footer-texto">
+          <strong>
+            Mini Mercado Ruta 11
+          </strong>
 
-        <span>
-          Gestiona tu negocio mejor
-        </span>
+          <span>
+            Gestioná tu negocio mejor
+          </span>
+        </div>
+
+        <button
+          type="button"
+          className="mr11-sidebar-colapsar"
+          aria-label="Ocultar menú lateral"
+          onClick={() => setIsOpen(false)}
+        >
+          <ChevronLeft size={18} />
+        </button>
 
       </div>
 

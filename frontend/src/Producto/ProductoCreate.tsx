@@ -1,4 +1,11 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import {
   CButton,
   CForm,
@@ -18,10 +25,14 @@ import {
   Boxes,
   Calculator,
   DollarSign,
+  Info,
   Package,
+  PackageCheck,
   Percent,
   Plus,
+  Save,
   Tag,
+  X,
   TriangleAlert,
 } from "lucide-react";
 
@@ -50,8 +61,36 @@ interface ProductoPendiente {
   tipo_venta: TipoVenta;
 }
 
+/* Producto tal como lo devuelve GET /productos */
+interface ProductoExistente {
+  id: number;
+  codigo_barra: string | null;
+  nombre: string;
+  precio: number | string;
+  stock: number | string;
+  categoria: Categoria;
+  tipo_venta: TipoVenta;
+}
+
+const API_PRODUCTOS = "http://127.0.0.1:3000/productos";
+
+function normalizar(texto: string) {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function numeroTexto(valor: number) {
+  return String(Number(valor.toFixed(3)));
+}
+
 type Props = {
   recargar: () => void | Promise<void>;
+  /* Abre el formulario apenas se muestra (por ejemplo, desde el acceso rápido de Inicio). */
+  abrirAlIniciar?: boolean;
 };
 
 function dinero(valor: number) {
@@ -61,8 +100,8 @@ function dinero(valor: number) {
   });
 }
 
-export default function ProductoCreate({ recargar }: Props) {
-  const [mostrarFormulario, setMostrarFormulario] = useState(false);
+export default function ProductoCreate({ recargar, abrirAlIniciar = false }: Props) {
+  const [mostrarFormulario, setMostrarFormulario] = useState(abrirAlIniciar);
   const [mostrarPregunta, setMostrarPregunta] = useState(false);
   const [productoPendiente, setProductoPendiente] =
     useState<ProductoPendiente | null>(null);
@@ -77,6 +116,88 @@ export default function ProductoCreate({ recargar }: Props) {
   const [precioManual, setPrecioManual] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [catalogo, setCatalogo] = useState<ProductoExistente[]>([]);
+  const [existente, setExistente] = useState<ProductoExistente | null>(null);
+  /* Si el usuario dice "no es este", no lo volvemos a sugerir para ese mismo producto. */
+  const [descartado, setDescartado] = useState<number | null>(null);
+
+  /* Al abrir el formulario traemos el catálogo para detectar productos repetidos. */
+  useEffect(() => {
+    if (!mostrarFormulario) return;
+    let cancelado = false;
+
+    fetch(API_PRODUCTOS)
+      .then((respuesta) => (respuesta.ok ? respuesta.json() : []))
+      .then((datos) => {
+        if (!cancelado && Array.isArray(datos)) setCatalogo(datos);
+      })
+      .catch((errorCatalogo) => console.error(errorCatalogo));
+
+    return () => {
+      cancelado = true;
+    };
+  }, [mostrarFormulario]);
+
+  function buscarExistente(codigo: string, nombreBuscado: string) {
+    const codigoLimpio = codigo.trim();
+    if (codigoLimpio) {
+      return catalogo.find((producto) => (producto.codigo_barra ?? "").trim() === codigoLimpio) ?? null;
+    }
+
+    const nombreLimpio = normalizar(nombreBuscado);
+    if (nombreLimpio.length < 3) return null;
+    return catalogo.find((producto) => normalizar(producto.nombre) === nombreLimpio) ?? null;
+  }
+
+  function cargarExistente(producto: ProductoExistente) {
+    setExistente(producto);
+    setTipoVenta(producto.tipo_venta);
+    setNombre(producto.nombre);
+    setCodigoBarra(producto.codigo_barra ?? "");
+    setCategoria(producto.categoria);
+    setModoPrecio("MANUAL");
+    setPrecioManual(numeroTexto(Number(producto.precio)));
+    setStock("");
+    setError("");
+  }
+
+  function revisarSiExiste(codigo: string, nombreBuscado: string) {
+    if (existente) return;
+    const encontrado = buscarExistente(codigo, nombreBuscado);
+    if (encontrado && encontrado.id !== descartado) {
+      cargarExistente(encontrado);
+    }
+  }
+
+  /* Mientras se escribe el código o el nombre, revisamos si ya existe. */
+  useEffect(() => {
+    if (existente || catalogo.length === 0) return;
+    const espera = window.setTimeout(() => revisarSiExiste(codigoBarra, nombre), 350);
+    return () => window.clearTimeout(espera);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [codigoBarra, nombre, catalogo, existente]);
+
+  /* "No es este": deja de sugerir ese producto y vuelve al alta normal. */
+  function descartarExistente() {
+    if (!existente) return;
+    setDescartado(existente.id);
+    setExistente(null);
+    setPrecioManual("");
+    setStock("");
+    setError("");
+  }
+
+  /* El lector de códigos termina con Enter: no queremos que eso envíe el formulario. */
+  function manejarEnterCodigo(evento: KeyboardEvent<HTMLInputElement>) {
+    if (evento.key !== "Enter") return;
+    evento.preventDefault();
+    revisarSiExiste(codigoBarra, nombre);
+  }
+
+  const stockActual = Number(existente?.stock ?? 0);
+  const stockQueIngresa = Number(stock || 0);
+  const stockResultante = stockActual + (Number.isFinite(stockQueIngresa) ? stockQueIngresa : 0);
+  const unidadStock = tipoVenta === "PESO" ? "kg" : stockResultante === 1 ? "unidad" : "unidades";
 
   const precioCalculado = useMemo(
     () => Number(costo || 0) * (1 + Number(ganancia || 0) / 100),
@@ -99,11 +220,13 @@ export default function ProductoCreate({ recargar }: Props) {
     setProductoPendiente(null);
     setMostrarPregunta(false);
     setError("");
+    setExistente(null);
   }
 
   function cerrarFormulario() {
     if (guardando) return;
     limpiarFormulario();
+    setDescartado(null);
     setMostrarFormulario(false);
   }
 
@@ -137,6 +260,11 @@ export default function ProductoCreate({ recargar }: Props) {
 
     if (!Number.isFinite(precioFinal) || precioFinal <= 0) {
       setError("El precio de venta debe ser mayor que cero.");
+      return;
+    }
+
+    if (existente) {
+      await guardarExistente();
       return;
     }
 
@@ -176,6 +304,43 @@ export default function ProductoCreate({ recargar }: Props) {
         errorGuardar instanceof Error
           ? errorGuardar.message
           : "No se pudo crear el producto."
+      );
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  /* Producto que ya existe: actualiza precio y datos, y suma el stock que ingresa. */
+  async function guardarExistente() {
+    if (!existente) return;
+
+    try {
+      setGuardando(true);
+      const respuesta = await fetch(`${API_PRODUCTOS}/id/${existente.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          codigo_barra: codigoBarra.trim() || null,
+          nombre: nombre.trim(),
+          precio: Number(precioFinal.toFixed(2)),
+          stock: Number(stockResultante.toFixed(3)),
+          categoria,
+          tipo_venta: tipoVenta,
+        }),
+      });
+      const datos = await respuesta.json().catch(() => ({}));
+
+      if (!respuesta.ok) {
+        throw new Error(datos.mensaje || "No se pudo guardar el producto.");
+      }
+
+      await recargar();
+      limpiarFormulario();
+      setDescartado(null);
+      setMostrarFormulario(false);
+    } catch (errorGuardar) {
+      setError(
+        errorGuardar instanceof Error ? errorGuardar.message : "No se pudo guardar el producto."
       );
     } finally {
       setGuardando(false);
@@ -237,16 +402,41 @@ export default function ProductoCreate({ recargar }: Props) {
       >
         <CModalHeader closeButton={!guardando} className="producto-modal-header">
           <div className="producto-modal-titulo">
-            <span className="producto-modal-icono"><Plus size={23} /></span>
+            <span className="producto-modal-icono">
+              {existente ? <PackageCheck size={23} /> : <Plus size={23} />}
+            </span>
             <div>
-              <CModalTitle>Agregar producto</CModalTitle>
-              <small>Registrá un nuevo producto en el catálogo</small>
+              <CModalTitle>{existente ? "Actualizar producto" : "Agregar producto"}</CModalTitle>
+              <small>
+                {existente
+                  ? "Este producto ya está en el catálogo"
+                  : "Registrá un nuevo producto en el catálogo"}
+              </small>
             </div>
           </div>
         </CModalHeader>
 
         <CForm onSubmit={guardarProducto}>
           <CModalBody className="producto-modal-body">
+            {existente && (
+              <div className="producto-existente-aviso" role="status">
+                <span className="producto-existente-icono">
+                  <Info size={20} />
+                </span>
+                <div>
+                  <strong>“{existente.nombre}” ya existe. Cargamos sus datos.</strong>
+                  <span>
+                    Modificá el precio si hace falta, ingresá el stock que llega y tocá{" "}
+                    <b>Guardar cambios</b>.
+                  </span>
+                </div>
+                <button type="button" onClick={descartarExistente} title="Cargar un producto distinto">
+                  <X size={15} />
+                  No es este
+                </button>
+              </div>
+            )}
+
             <div className="producto-form-grid">
               <div className="producto-campo">
                 <CFormLabel>Forma de venta</CFormLabel>
@@ -284,6 +474,7 @@ export default function ProductoCreate({ recargar }: Props) {
                   <CFormInput
                     value={codigoBarra}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setCodigoBarra(e.target.value)}
+                    onKeyDown={manejarEnterCodigo}
                     placeholder="Opcional: escaneá o escribí el código"
                     autoFocus
                   />
@@ -305,7 +496,13 @@ export default function ProductoCreate({ recargar }: Props) {
 
               <div className="producto-campo producto-campo-ancho">
                 <CFormLabel>
-                  {tipoVenta === "PESO" ? "Stock inicial (kg)" : "Stock inicial (unidades)"}
+                  {existente
+                    ? tipoVenta === "PESO"
+                      ? "Stock que ingresa (kg)"
+                      : "Stock que ingresa (unidades)"
+                    : tipoVenta === "PESO"
+                      ? "Stock inicial (kg)"
+                      : "Stock inicial (unidades)"}
                 </CFormLabel>
                 <CInputGroup>
                   <CInputGroupText><Boxes size={16} /></CInputGroupText>
@@ -316,9 +513,21 @@ export default function ProductoCreate({ recargar }: Props) {
                     value={stock}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setStock(e.target.value)}
                     placeholder="0"
-                    required
+                    required={!existente}
+                    autoFocus={Boolean(existente)}
                   />
                 </CInputGroup>
+                {existente && (
+                  <div className="producto-stock-cuenta">
+                    <span>
+                      Stock actual <strong>{stockActual.toLocaleString("es-AR")}</strong>
+                    </span>
+                    <span aria-hidden="true">→</span>
+                    <span>
+                      Quedará <strong>{stockResultante.toLocaleString("es-AR")}</strong> {unidadStock}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <fieldset className="producto-precio-panel producto-campo-ancho">
@@ -394,6 +603,15 @@ export default function ProductoCreate({ recargar }: Props) {
                   </div>
                 )}
 
+                {existente && (
+                  <small className="producto-precio-anterior">
+                    Precio actual: <strong>${dinero(Number(existente.precio))}</strong>
+                    {Math.abs(precioFinal - Number(existente.precio)) >= 0.005 && (
+                      <> · nuevo precio: <strong>${dinero(precioFinal)}</strong></>
+                    )}
+                  </small>
+                )}
+
                 <div className="producto-precio-resumen">
                   <span>Precio de venta</span>
                   <strong>${dinero(precioFinal)}</strong>
@@ -413,9 +631,9 @@ export default function ProductoCreate({ recargar }: Props) {
             <CButton type="button" color="light" onClick={cerrarFormulario} disabled={guardando}>
               Cancelar
             </CButton>
-            <CButton type="submit" color="primary" disabled={guardando}>
-              <Plus size={17} />
-              {guardando ? "Guardando…" : "Crear producto"}
+            <CButton type="submit" color={existente ? "success" : "primary"} disabled={guardando}>
+              {existente ? <Save size={17} /> : <Plus size={17} />}
+              {guardando ? "Guardando…" : existente ? "Guardar cambios" : "Crear producto"}
             </CButton>
           </CModalFooter>
         </CForm>

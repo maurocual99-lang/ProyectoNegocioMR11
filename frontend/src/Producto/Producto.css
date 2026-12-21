@@ -507,7 +507,7 @@
 }
 
 .catalogo-nombre-columna {
-    min-width:260px;
+    min-width:180px;
     max-width:420px;
     white-space:normal;
     overflow-wrap:anywhere;
@@ -516,7 +516,7 @@
 }
 
 .catalogo-tabla th:nth-child(2) {
-    min-width:260px;
+    min-width:180px;
 }
 
 .catalogo-agregar-stock {
@@ -552,4 +552,129 @@
     border:1px solid #bbf7d0;
     color:#166534;
     background:#f0fdf4;
+}
+
+/* Acciones de la tabla: compactas y en una sola fila */
+.catalogo-acciones .btn {
+  --cui-btn-padding-y: 0.3rem;
+  --cui-btn-padding-x: 0.6rem;
+  --cui-btn-font-size: 0.8rem;
+  --cui-btn-border-radius: 8px;
+
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.catalogo-acciones {
+  gap: 6px !important;
+}
+
+.catalogo-tabla > :not(caption) > * > * {
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
+}
+
+/* =========================================================
+   ALTA DE PRODUCTO: AVISO DE PRODUCTO EXISTENTE
+========================================================= */
+
+.producto-existente-aviso {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 14px;
+  animation: producto-aviso-entrada 0.25s ease;
+}
+
+.producto-existente-icono {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #b45309;
+  background: #fef3c7;
+  border-radius: 50%;
+}
+
+.producto-existente-aviso strong,
+.producto-existente-aviso > div > span {
+  display: block;
+}
+
+.producto-existente-aviso strong {
+  color: #78350f;
+  font-size: 0.92rem;
+}
+
+.producto-existente-aviso > div > span {
+  color: #92400e;
+  font-size: 0.82rem;
+}
+
+.producto-existente-aviso button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  color: #92400e;
+  background: #fff;
+  border: 1px solid #fcd34d;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.producto-existente-aviso button:hover {
+  background: #fef3c7;
+}
+
+.producto-stock-cuenta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  padding: 8px 11px;
+  color: #475569;
+  background: #f5f7fb;
+  border-radius: 10px;
+  font-size: 0.84rem;
+}
+
+.producto-stock-cuenta strong {
+  color: #0f1e3d;
+}
+
+.producto-stock-cuenta span:last-child strong {
+  color: #15803d;
+}
+
+.producto-precio-anterior {
+  display: block;
+  margin: 2px 0 10px;
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.producto-precio-anterior strong {
+  color: #1e293b;
+}
+
+@keyframes producto-aviso-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

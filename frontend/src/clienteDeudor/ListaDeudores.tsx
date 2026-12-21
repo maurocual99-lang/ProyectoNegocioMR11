@@ -19,12 +19,17 @@ import {
 } from "@coreui/react";
 import {
   ArrowLeft,
+  ArrowUpDown,
+  Banknote,
   CheckCircle2,
+  ChevronRight,
+  Clock,
   MessageCircle,
   Pencil,
   Phone,
   Plus,
   ReceiptText,
+  Search,
   User,
   UserPlus,
   WalletCards,
@@ -42,6 +47,36 @@ interface Cliente {
   telefono?: string | null;
   ventas_pendientes?: number;
   deuda_total?: number | string;
+  deuda_desde?: string | null;
+}
+
+type FiltroDeudores = "deben" | "al-dia" | "todos";
+
+type OrdenDeudores = "monto" | "antiguedad";
+
+const TONOS_AVATAR = ["azul", "violeta", "verde", "naranja", "rosa", "celeste"];
+
+function iniciales(cliente: Cliente) {
+  return `${cliente.nombre.charAt(0)}${cliente.apellido.charAt(0)}`.toUpperCase();
+}
+
+function diasDesde(fecha: string) {
+  const inicio = new Date(fecha);
+  const hoy = new Date();
+  inicio.setHours(0, 0, 0, 0);
+  hoy.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((hoy.getTime() - inicio.getTime()) / 86400000));
+}
+
+function textoAntiguedad(dias: number) {
+  if (dias === 0) return "Debe desde hoy";
+  if (dias === 1) return "Debe desde ayer";
+  if (dias < 60) return `Debe hace ${dias} días`;
+  return `Debe hace ${Math.floor(dias / 30)} meses`;
+}
+
+function sinAcentos(texto: string) {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 interface DetalleVenta {
@@ -141,6 +176,49 @@ export default function ListaDeudores() {
   const [abriendoWhatsapp, setAbriendoWhatsapp] = useState(false);
   const [errorWhatsapp, setErrorWhatsapp] = useState("");
   const [clienteAEditar, setClienteAEditar] = useState<Cliente | null>(null);
+  const [filtroDeudores, setFiltroDeudores] = useState<FiltroDeudores>("deben");
+  const [textoFiltro, setTextoFiltro] = useState("");
+  const [ordenDeudores, setOrdenDeudores] = useState<OrdenDeudores>("monto");
+
+  const clientesConDeuda = useMemo(
+    () => clientes.filter((cliente) => Number(cliente.deuda_total || 0) > 0),
+    [clientes]
+  );
+
+  const totalAdeudado = useMemo(
+    () => clientesConDeuda.reduce((suma, cliente) => suma + Number(cliente.deuda_total || 0), 0),
+    [clientesConDeuda]
+  );
+
+  const clientesVisibles = useMemo(() => {
+    const palabras = sinAcentos(textoFiltro.trim()).split(/\s+/).filter(Boolean);
+
+    const filtrados = clientes.filter((cliente) => {
+      const debe = Number(cliente.deuda_total || 0) > 0;
+      if (filtroDeudores === "deben" && !debe) return false;
+      if (filtroDeudores === "al-dia" && debe) return false;
+
+      const texto = sinAcentos(
+        [cliente.nombre, cliente.apellido, cliente.apodo, cliente.telefono]
+          .filter(Boolean)
+          .join(" ")
+      );
+      return palabras.every((palabra) => texto.includes(palabra));
+    });
+
+    const nombreCompleto = (cliente: Cliente) => `${cliente.apellido} ${cliente.nombre}`;
+    const fechaDeuda = (cliente: Cliente) =>
+      cliente.deuda_desde ? new Date(cliente.deuda_desde).getTime() : Number.POSITIVE_INFINITY;
+
+    return [...filtrados].sort((a, b) => {
+      const diferencia =
+        ordenDeudores === "antiguedad"
+          ? fechaDeuda(a) - fechaDeuda(b) // la deuda más vieja primero; los que no deben, al final
+          : Number(b.deuda_total || 0) - Number(a.deuda_total || 0); // el que más debe primero
+
+      return diferencia || nombreCompleto(a).localeCompare(nombreCompleto(b), "es");
+    });
+  }, [clientes, filtroDeudores, textoFiltro, ordenDeudores]);
 
   useEffect(() => {
     void cargarClientes();
@@ -151,7 +229,8 @@ export default function ListaDeudores() {
     setError("");
 
     try {
-      const respuesta = await fetch(`${API_URL}/deudores`);
+      // Todos los clientes, con lo que deben hoy y desde cuándo.
+      const respuesta = await fetch(CLIENTES_API_URL);
       const data = await respuesta.json();
 
       if (!respuesta.ok) {
@@ -665,8 +744,11 @@ export default function ListaDeudores() {
                   </CButton>
 
                   <div className="deudores-contador">
-                    {clientes.length}{" "}
-                    {clientes.length === 1 ? "deudor" : "deudores"}
+                    <strong>${dinero(totalAdeudado)}</strong>
+                    <span>
+                      {clientesConDeuda.length}{" "}
+                      {clientesConDeuda.length === 1 ? "cliente debe" : "clientes deben"}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -685,54 +767,184 @@ export default function ListaDeudores() {
               ) : clientes.length === 0 ? (
                 <div className="deudores-vacio">
                   <CheckCircle2 size={42} />
-                  <strong>No hay clientes con deuda</strong>
-                  <span>Todas las cuentas están al día.</span>
+                  <strong>No hay clientes cargados</strong>
+                  <span>Usá “Nuevo deudor” para agregar el primero.</span>
                 </div>
               ) : (
-                <div className="deudores-clientes-grid">
-                  {clientes.map((cliente) => (
-                    <div key={cliente.id} className="deudores-cliente">
-                      <button
-                        type="button"
-                        className="deudores-cliente-abrir"
-                        onClick={() => void seleccionarCliente(cliente)}
-                      >
-                        <div className="deudores-cliente-icono">
-                          <User size={21} />
-                        </div>
+                <>
+                  <div className="deudores-barra">
+                    <CInputGroup className="deudores-buscador">
+                      <CInputGroupText>
+                        <Search size={16} />
+                      </CInputGroupText>
+                      <CFormInput
+                        value={textoFiltro}
+                        onChange={(evento) => setTextoFiltro(evento.target.value)}
+                        placeholder="Buscar cliente, apodo o teléfono"
+                        autoComplete="off"
+                      />
+                    </CInputGroup>
 
-                        <div className="deudores-cliente-datos">
-                          <strong>
-                            {cliente.apellido}, {cliente.nombre}
-                          </strong>
-                          {cliente.apodo && <span>{cliente.apodo}</span>}
-                          {cliente.telefono && (
-                            <span className="deudores-cliente-telefono">
-                              <Phone size={12} /> {cliente.telefono}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="deudores-cliente-resumen">
-                          {cliente.deuda_total !== undefined && (
-                            <strong>${dinero(cliente.deuda_total)}</strong>
-                          )}
-                          <span>Ver deudas</span>
-                        </div>
-                      </button>
-
-                      <button
-                        type="button"
-                        className="deudores-cliente-editar"
-                        aria-label={`Modificar datos de ${cliente.nombre} ${cliente.apellido}`}
-                        title="Modificar cliente"
-                        onClick={() => setClienteAEditar(cliente)}
-                      >
-                        <Pencil size={16} />
-                      </button>
+                    <div className="deudores-orden">
+                      <span>
+                        <ArrowUpDown size={14} />
+                        Ordenar
+                      </span>
+                      <div className="deudores-filtros" role="radiogroup" aria-label="Ordenar clientes">
+                        {([
+                          ["monto", "Más plata", Banknote],
+                          ["antiguedad", "Más antigua", Clock],
+                        ] as const).map(([valor, etiqueta, Icono]) => (
+                          <button
+                            key={valor}
+                            type="button"
+                            role="radio"
+                            aria-checked={ordenDeudores === valor}
+                            className={ordenDeudores === valor ? "deudores-filtro-activo" : ""}
+                            onClick={() => setOrdenDeudores(valor)}
+                          >
+                            <Icono size={14} />
+                            {etiqueta}
+                          </button>
+                        ))}
+                      </div>
                     </div>
-                  ))}
-                </div>
+
+                    <div className="deudores-filtros" role="tablist">
+                      {([
+                        ["deben", "Con deuda", clientesConDeuda.length],
+                        ["al-dia", "Al día", clientes.length - clientesConDeuda.length],
+                        ["todos", "Todos", clientes.length],
+                      ] as const).map(([valor, etiqueta, cantidad]) => (
+                        <button
+                          key={valor}
+                          type="button"
+                          role="tab"
+                          aria-selected={filtroDeudores === valor}
+                          className={filtroDeudores === valor ? "deudores-filtro-activo" : ""}
+                          onClick={() => setFiltroDeudores(valor)}
+                        >
+                          {etiqueta}
+                          <span>{cantidad}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {clientesVisibles.length === 0 ? (
+                    <div className="deudores-vacio deudores-vacio-chico">
+                      <CheckCircle2 size={34} />
+                      <strong>
+                        {textoFiltro.trim()
+                          ? "Nadie coincide con la búsqueda"
+                          : filtroDeudores === "deben"
+                            ? "No hay clientes con deuda"
+                            : "No hay clientes al día"}
+                      </strong>
+                      <span>
+                        {textoFiltro.trim()
+                          ? "Probá con otro nombre o apodo."
+                          : "Todas las cuentas están al día."}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="deudores-tarjetas">
+                      {clientesVisibles.map((cliente) => {
+                        const deuda = Number(cliente.deuda_total || 0);
+                        const debe = deuda > 0;
+                        const dias = cliente.deuda_desde ? diasDesde(cliente.deuda_desde) : 0;
+                        const urgencia = !debe
+                          ? "al-dia"
+                          : dias >= 30
+                            ? "vieja"
+                            : dias >= 15
+                              ? "media"
+                              : "reciente";
+                        const pendientes = Number(cliente.ventas_pendientes || 0);
+
+                        return (
+                          <article
+                            key={cliente.id}
+                            className={`deudor-tarjeta deudor-tarjeta-${urgencia}`}
+                          >
+                            <header className="deudor-tarjeta-cabecera">
+                              <span
+                                className={`deudor-avatar deudor-avatar-${
+                                  TONOS_AVATAR[cliente.id % TONOS_AVATAR.length]
+                                }`}
+                              >
+                                {iniciales(cliente)}
+                              </span>
+
+                              <div className="deudor-tarjeta-nombre">
+                                <strong>
+                                  {cliente.nombre} {cliente.apellido}
+                                </strong>
+                                {cliente.apodo ? (
+                                  <span>“{cliente.apodo}”</span>
+                                ) : (
+                                  <span className="deudor-sin-apodo">Sin apodo</span>
+                                )}
+                              </div>
+
+                              <button
+                                type="button"
+                                className="deudor-tarjeta-editar"
+                                aria-label={`Modificar datos de ${cliente.nombre} ${cliente.apellido}`}
+                                title="Modificar cliente"
+                                onClick={() => setClienteAEditar(cliente)}
+                              >
+                                <Pencil size={15} />
+                              </button>
+                            </header>
+
+                            <div className="deudor-tarjeta-monto">
+                              {debe ? (
+                                <>
+                                  <small>Debe</small>
+                                  <strong>${dinero(deuda)}</strong>
+                                </>
+                              ) : (
+                                <span className="deudor-al-dia">
+                                  <CheckCircle2 size={16} />
+                                  Al día
+                                </span>
+                              )}
+                            </div>
+
+                            <ul className="deudor-tarjeta-datos">
+                              {debe && (
+                                <li>
+                                  <ReceiptText size={14} />
+                                  {pendientes} {pendientes === 1 ? "venta pendiente" : "ventas pendientes"}
+                                </li>
+                              )}
+                              {debe && cliente.deuda_desde && (
+                                <li className="deudor-antiguedad">
+                                  <Clock size={14} />
+                                  {textoAntiguedad(dias)}
+                                </li>
+                              )}
+                              <li>
+                                <Phone size={14} />
+                                {cliente.telefono || "Sin teléfono"}
+                              </li>
+                            </ul>
+
+                            <button
+                              type="button"
+                              className="deudor-tarjeta-accion"
+                              onClick={() => void seleccionarCliente(cliente)}
+                            >
+                              {debe ? "Ver deudas y cobrar" : "Ver cuenta"}
+                              <ChevronRight size={17} />
+                            </button>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  )}
+                </>
               )}
             </CCardBody>
           </CCard>

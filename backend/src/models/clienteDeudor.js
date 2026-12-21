@@ -1,57 +1,72 @@
 // Model de cliente deudor
 const db = require("../db");
 
-// Funcion para obtener todos los clientes deudores
+// Todos los clientes, con un resumen de lo que deben hoy:
+// cuántas ventas tienen saldo, cuánto suman y desde cuándo deben.
 async function obtener_deudores() {
-  const resultado = await db.query("SELECT * FROM cliente");
+  const resultado = await db.query(`
+    SELECT
+      c.*,
+      COUNT(v.id)::int AS ventas_pendientes,
+      COALESCE(SUM(v.saldo_pendiente), 0) AS deuda_total,
+      MIN(v.fecha_venta) AS deuda_desde
+    FROM cliente c
+    LEFT JOIN venta v
+      ON v.cliente_id = c.id
+     AND v.finalizada = TRUE
+     AND COALESCE(v.saldo_pendiente, 0) > 0
+    GROUP BY c.id
+    ORDER BY deuda_total DESC, c.apellido ASC, c.nombre ASC
+  `);
   return resultado.rows;
 }
-// Buscar clientes por nombre, apellido o ambos
+// Buscar clientes mientras se escribe (autocompletar).
+// Cada palabra tiene que aparecer en el nombre, el apellido o el apodo,
+// en cualquier orden. Primero van los que empiezan con lo escrito.
+const LIMITE_BUSQUEDA = 10;
+
+function escaparLike(texto) {
+  return texto.replace(/[\\%_]/g, "\\$&");
+}
+
 async function buscarCliente(texto) {
   try {
+    const palabras = String(texto || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 5);
 
-    const palabras = texto.trim().split(/\s+/);
-
-    let query;
-    let valores;
-
-    if (palabras.length === 1) {
-
-      query = `
-        SELECT *
-        FROM cliente
-        WHERE
-            nombre ILIKE '%' || $1 || '%'
-            OR
-            apellido ILIKE '%' || $1 || '%'
-        ORDER BY apellido, nombre
-      `;
-
-      valores = [palabras[0]];
-
-    } else {
-
-      query = `
-        SELECT *
-        FROM cliente
-        WHERE
-            apellido ILIKE '%' || $1 || '%'
-        AND
-            nombre ILIKE '%' || $2 || '%'
-        ORDER BY apellido, nombre
-      `;
-
-      valores = [
-        palabras[0],
-        palabras.slice(1).join(" ")
-      ];
-
+    if (palabras.length === 0) {
+      return [];
     }
+
+    const valores = palabras.map((palabra) => `%${escaparLike(palabra)}%`);
+    const condiciones = palabras.map(
+      (_, indice) =>
+        `(nombre ILIKE $${indice + 1} OR apellido ILIKE $${indice + 1} OR COALESCE(apodo, '') ILIKE $${indice + 1})`
+    );
+
+    valores.push(`${escaparLike(palabras[0])}%`);
+    const prefijo = `$${valores.length}`;
+
+    valores.push(LIMITE_BUSQUEDA);
+    const limite = `$${valores.length}`;
+
+    const query = `
+      SELECT *
+      FROM cliente
+      WHERE ${condiciones.join(" AND ")}
+      ORDER BY
+        (nombre ILIKE ${prefijo} OR apellido ILIKE ${prefijo} OR COALESCE(apodo, '') ILIKE ${prefijo}) DESC,
+        apellido,
+        nombre
+      LIMIT ${limite}
+    `;
 
     const resultado = await db.query(query, valores);
 
     return resultado.rows;
-
   } catch (error) {
     console.error("Error al buscar cliente:", error);
     throw error;

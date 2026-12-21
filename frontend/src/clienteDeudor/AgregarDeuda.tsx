@@ -57,6 +57,8 @@ export default function AgregarDeuda({
     useState<ClienteDeuda | null>(null);
   const [errorBuscar, setErrorBuscar] = useState("");
   const [buscando, setBuscando] = useState(false);
+  const [busquedaHecha, setBusquedaHecha] = useState("");
+  const [indiceResaltado, setIndiceResaltado] = useState(0);
   const [asociando, setAsociando] = useState(false);
   const [creandoCliente, setCreandoCliente] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
@@ -126,7 +128,6 @@ export default function AgregarDeuda({
 
   function cambiarBusquedaCliente(valor: string) {
     setBusqueda(valor);
-    setResultadosBusqueda([]);
 
     if (!clienteSeleccionado) {
       return;
@@ -142,57 +143,115 @@ export default function AgregarDeuda({
     }
   }
 
-  async function buscarCliente() {
+  /*
+   * Autocompletar: busca solo mientras se escribe, esperando un momento
+   * entre teclas para no consultar al servidor en cada letra.
+   */
+  useEffect(() => {
     const texto = busqueda.trim();
-    setErrorBuscar("");
-    setResultadosBusqueda([]);
 
-    if (!texto) {
-      setErrorBuscar("Escribí un nombre, apellido o apodo.");
+    if (clienteSeleccionado || !texto) {
+      setResultadosBusqueda([]);
+      setBusquedaHecha("");
+      setBuscando(false);
       return;
     }
 
+    let cancelado = false;
     setBuscando(true);
 
-    try {
-      const respuesta = await fetch(
-        `${API_URL}/deudores/buscarDeudor?texto=${encodeURIComponent(texto)}`
-      );
+    const espera = window.setTimeout(async () => {
+      try {
+        const respuesta = await fetch(
+          `${API_URL}/deudores/buscarDeudor?texto=${encodeURIComponent(texto)}`
+        );
 
-      if (!esRespuestaJSON(respuesta)) {
-        throw new Error("El servidor devolvió una respuesta inválida.");
+        if (!esRespuestaJSON(respuesta)) {
+          throw new Error("El servidor devolvió una respuesta inválida.");
+        }
+
+        const data = await respuesta.json();
+
+        if (!respuesta.ok) {
+          throw new Error(data?.mensaje || "No se pudo buscar el cliente.");
+        }
+
+        if (cancelado) return;
+
+        const lista: ClienteDeuda[] = Array.isArray(data) ? data : data ? [data] : [];
+        setResultadosBusqueda(lista);
+        setIndiceResaltado(0);
+        setBusquedaHecha(texto);
+        setErrorBuscar("");
+      } catch (error) {
+        if (cancelado) return;
+        console.error(error);
+        setResultadosBusqueda([]);
+        setErrorBuscar(
+          error instanceof Error ? error.message : "Error de red al buscar el cliente."
+        );
+      } finally {
+        if (!cancelado) setBuscando(false);
       }
+    }, 220);
 
-      const data = await respuesta.json();
+    return () => {
+      cancelado = true;
+      window.clearTimeout(espera);
+    };
+  }, [busqueda, clienteSeleccionado]);
 
-      if (!respuesta.ok) {
-        throw new Error(data?.mensaje || "No se pudo buscar el cliente.");
-      }
-
-      const lista: ClienteDeuda[] = Array.isArray(data) ? data : data ? [data] : [];
-
-      if (lista.length === 0) {
-        setErrorBuscar("No se encontraron clientes con esa búsqueda.");
-        return;
-      }
-
-      setResultadosBusqueda(lista);
-    } catch (error) {
-      console.error(error);
-      setErrorBuscar(
-        error instanceof Error ? error.message : "Error de red al buscar el cliente."
-      );
-    } finally {
-      setBuscando(false);
+  function manejarTeclasBusqueda(evento: KeyboardEvent<HTMLInputElement>) {
+    if (evento.key === "ArrowDown" && resultadosBusqueda.length > 0) {
+      evento.preventDefault();
+      setIndiceResaltado((actual) => (actual + 1) % resultadosBusqueda.length);
+      return;
     }
-  }
 
-  function manejarEnterBusqueda(evento: KeyboardEvent<HTMLInputElement>) {
+    if (evento.key === "ArrowUp" && resultadosBusqueda.length > 0) {
+      evento.preventDefault();
+      setIndiceResaltado(
+        (actual) => (actual - 1 + resultadosBusqueda.length) % resultadosBusqueda.length
+      );
+      return;
+    }
+
     if (evento.key === "Enter") {
       evento.preventDefault();
-      void buscarCliente();
+      const elegido = resultadosBusqueda[indiceResaltado];
+      if (elegido && !asociando) {
+        void asociarCliente(elegido);
+      }
+      return;
+    }
+
+    if (evento.key === "Escape" && busqueda) {
+      evento.preventDefault();
+      evento.stopPropagation();
+      setBusqueda("");
     }
   }
+
+  /* Resalta en negrita la parte del texto que coincide con lo escrito. */
+  function resaltar(texto: string) {
+    const palabras = busqueda.trim().split(/\s+/).filter(Boolean);
+    if (palabras.length === 0) return texto;
+
+    const patron = new RegExp(
+      `(${palabras.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+      "gi"
+    );
+
+    return texto.split(patron).map((parte, indice) =>
+      indice % 2 === 1 ? <mark key={indice}>{parte}</mark> : parte
+    );
+  }
+
+  const sinResultados =
+    !buscando &&
+    busquedaHecha !== "" &&
+    busquedaHecha === busqueda.trim() &&
+    resultadosBusqueda.length === 0;
 
   function limpiarModal() {
     setNuevoNombre("");
@@ -315,48 +374,57 @@ export default function AgregarDeuda({
                     <CFormInput
                       value={busqueda}
                       onChange={(evento) => cambiarBusquedaCliente(evento.target.value)}
-                      onKeyDown={manejarEnterBusqueda}
-                      placeholder="Nombre, apellido o apodo"
-                      disabled={asociando || buscando}
+                      onKeyDown={manejarTeclasBusqueda}
+                      placeholder="Empezá a escribir nombre, apellido o apodo"
+                      disabled={asociando}
+                      autoComplete="off"
                       autoFocus
                     />
+                    {buscando && (
+                      <CInputGroupText className="agregar-deuda-buscando">
+                        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+                      </CInputGroupText>
+                    )}
                   </CInputGroup>
 
-                  <CButton
-                    type="button"
-                    color="primary"
-                    className="agregar-deuda-buscar"
-                    disabled={asociando || buscando || !busqueda.trim()}
-                    onClick={() => void buscarCliente()}
-                  >
-                    <Search size={15} />
-                    {buscando ? "Buscando..." : "Buscar cliente"}
-                  </CButton>
-
                   {resultadosBusqueda.length > 0 && (
-                    <div className="agregar-deuda-resultados">
+                    <div className="agregar-deuda-resultados" role="listbox">
                       <small className="agregar-deuda-resultados-titulo">
-                        Elegí una persona:
+                        {resultadosBusqueda.length === 1
+                          ? "1 cliente encontrado · Enter para elegir"
+                          : `${resultadosBusqueda.length} clientes · usá ↑ ↓ y Enter`}
                       </small>
-                      {resultadosBusqueda.map((cliente) => (
+                      {resultadosBusqueda.map((cliente, indice) => (
                         <button
                           type="button"
                           key={cliente.id}
+                          role="option"
+                          aria-selected={indice === indiceResaltado}
+                          className={indice === indiceResaltado ? "agregar-deuda-resultado-activo" : ""}
                           disabled={asociando}
+                          onMouseEnter={() => setIndiceResaltado(indice)}
                           onClick={() => void asociarCliente(cliente)}
                         >
                           <span className="agregar-deuda-resultado-icono">
                             {cliente.nombre.charAt(0)}{cliente.apellido.charAt(0)}
                           </span>
                           <span>
-                            <strong>{cliente.nombre} {cliente.apellido}</strong>
+                            <strong>{resaltar(`${cliente.nombre} ${cliente.apellido}`)}</strong>
                             <small>
-                              {cliente.apodo || cliente.telefono || "Cliente registrado"}
+                              {cliente.apodo
+                                ? resaltar(cliente.apodo)
+                                : cliente.telefono || "Cliente registrado"}
                             </small>
                           </span>
                           <CheckCircle2 size={17} />
                         </button>
                       ))}
+                    </div>
+                  )}
+
+                  {sinResultados && (
+                    <div className="agregar-deuda-sin-resultados">
+                      No hay clientes con “{busquedaHecha}”. Podés crearlo abajo.
                     </div>
                   )}
                 </div>

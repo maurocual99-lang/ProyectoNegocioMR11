@@ -1294,3 +1294,189 @@
   align-items: center;
   gap: 8px;
 }
+/* =========================================================
+   PERSONAS CON DEUDA - DESPLEGABLE
+========================================================= */
+
+.reporte-deudores-card {
+  overflow: hidden;
+}
+
+.reporte-deudores-toggle {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  color: inherit;
+  background: #fff;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.reporte-deudores-toggle:hover:not(:disabled) {
+  background: #fafbfd;
+}
+
+.reporte-deudores-toggle:disabled {
+  cursor: default;
+}
+
+.reporte-deudores-icono {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #dc2626;
+  background: #fef2f2;
+  border-radius: 12px;
+}
+
+.reporte-deudores-titulo strong,
+.reporte-deudores-titulo small,
+.reporte-deudores-total small,
+.reporte-deudores-total strong {
+  display: block;
+}
+
+.reporte-deudores-titulo strong {
+  color: #0f1e3d;
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.reporte-deudores-titulo small {
+  color: #64748b;
+  font-size: 0.82rem;
+}
+
+.reporte-deudores-total {
+  text-align: right;
+}
+
+.reporte-deudores-total small {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.reporte-deudores-total strong {
+  color: #dc2626;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.reporte-deudores-flecha {
+  color: #64748b;
+  transition: transform 0.25s ease;
+}
+
+.reporte-deudores-flecha-abierta {
+  transform: rotate(180deg);
+}
+
+.reporte-deudores-lista {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 20px 14px;
+  border-top: 1px solid #eef2f7;
+}
+
+.reporte-deudor-fila {
+  display: grid;
+  grid-template-columns: auto minmax(160px, 1.2fr) minmax(80px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid #f1f4f9;
+}
+
+.reporte-deudor-fila:last-child {
+  border-bottom: 0;
+}
+
+.reporte-deudor-avatar {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #b91c1c;
+  background: #fee2e2;
+  border-radius: 50%;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.reporte-deudor-datos {
+  min-width: 0;
+}
+
+.reporte-deudor-datos strong,
+.reporte-deudor-datos small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reporte-deudor-datos strong {
+  color: #1e293b;
+  font-size: 0.92rem;
+}
+
+.reporte-deudor-datos strong span {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.reporte-deudor-datos small {
+  color: #64748b;
+  font-size: 0.78rem;
+}
+
+.reporte-deudor-barra {
+  height: 8px;
+  overflow: hidden;
+  background: #f1f4f9;
+  border-radius: 999px;
+}
+
+.reporte-deudor-barra span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #f87171, #dc2626);
+  border-radius: 999px;
+}
+
+.reporte-deudor-monto {
+  min-width: 110px;
+  color: #dc2626;
+  font-size: 1rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .reporte-deudores-toggle {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .reporte-deudores-total {
+    display: none;
+  }
+
+  .reporte-deudor-fila {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .reporte-deudor-barra {
+    display: none;
+  }
+}

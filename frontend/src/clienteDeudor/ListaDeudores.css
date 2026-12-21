@@ -839,3 +839,327 @@
     text-align: left;
   }
 }
+
+/* =========================================================
+   LISTA DE CLIENTES EN TARJETAS
+========================================================= */
+
+.deudores-contador {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 9px 16px;
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+  text-align: right;
+}
+
+.deudores-contador strong {
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.deudores-contador span {
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.deudores-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin: 6px 0 18px;
+}
+
+.deudores-buscador {
+  flex: 1 1 320px;
+  max-width: 520px;
+}
+
+.deudores-filtros {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  background: #f1f4f9;
+  border-radius: 12px;
+}
+
+.deudores-filtros button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  color: #475569;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.deudores-filtros button span {
+  min-width: 22px;
+  padding: 1px 7px;
+  color: #64748b;
+  background: #e2e8f0;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.deudores-filtros button:hover {
+  color: #0f1e3d;
+}
+
+.deudores-filtros button.deudores-filtro-activo {
+  color: #0f1e3d;
+  background: #fff;
+  box-shadow: 0 2px 8px rgba(15, 30, 61, 0.1);
+}
+
+.deudores-filtros button.deudores-filtro-activo span {
+  color: #fff;
+  background: #2563eb;
+}
+
+.deudores-vacio-chico {
+  padding: 34px 0;
+}
+
+.deudores-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+  gap: 16px;
+}
+
+.deudor-tarjeta {
+  --acento: #2563eb;
+  --acento-suave: #eff5ff;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 18px 16px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #e6ebf2;
+  border-radius: 18px;
+  box-shadow: 0 4px 16px rgba(15, 30, 61, 0.05);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.deudor-tarjeta::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: var(--acento);
+}
+
+.deudor-tarjeta:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--acento) 35%, #e6ebf2);
+  box-shadow: 0 14px 30px rgba(15, 30, 61, 0.1);
+}
+
+.deudor-tarjeta-reciente { --acento: #2563eb; --acento-suave: #eff5ff; }
+.deudor-tarjeta-media    { --acento: #f59e0b; --acento-suave: #fffbeb; }
+.deudor-tarjeta-vieja    { --acento: #dc2626; --acento-suave: #fef2f2; }
+.deudor-tarjeta-al-dia   { --acento: #16a34a; --acento-suave: #ecfdf3; }
+
+.deudor-tarjeta-cabecera {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+}
+
+.deudor-avatar {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.deudor-avatar-azul    { color: #1d4ed8; background: #dbe8fe; }
+.deudor-avatar-violeta { color: #6d28d9; background: #ebe0fe; }
+.deudor-avatar-verde   { color: #15803d; background: #d1fadf; }
+.deudor-avatar-naranja { color: #c2410c; background: #ffe6cf; }
+.deudor-avatar-rosa    { color: #be185d; background: #fce7f3; }
+.deudor-avatar-celeste { color: #0369a1; background: #d6f0fd; }
+
+.deudor-tarjeta-nombre {
+  min-width: 0;
+}
+
+.deudor-tarjeta-nombre strong,
+.deudor-tarjeta-nombre span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deudor-tarjeta-nombre strong {
+  color: #0f1e3d;
+  font-size: 0.98rem;
+}
+
+.deudor-tarjeta-nombre span {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.deudor-tarjeta-nombre .deudor-sin-apodo {
+  color: #a3aec0;
+}
+
+.deudor-tarjeta-editar {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  background: #f5f7fb;
+  border: 1px solid #e6ebf2;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.deudor-tarjeta-editar:hover {
+  color: #2563eb;
+  background: #eff5ff;
+}
+
+.deudor-tarjeta-monto {
+  padding: 12px 14px;
+  background: var(--acento-suave);
+  border-radius: 13px;
+}
+
+.deudor-tarjeta-monto small {
+  display: block;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.deudor-tarjeta-monto strong {
+  display: block;
+  color: #b91c1c;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.deudor-al-dia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 0;
+  color: #15803d;
+  font-weight: 700;
+}
+
+.deudor-tarjeta-datos {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deudor-tarjeta-datos li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #475569;
+  font-size: 0.82rem;
+}
+
+.deudor-tarjeta-datos li svg {
+  flex: 0 0 auto;
+  color: #94a3b8;
+}
+
+.deudor-tarjeta-media .deudor-antiguedad,
+.deudor-tarjeta-media .deudor-antiguedad svg {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.deudor-tarjeta-vieja .deudor-antiguedad,
+.deudor-tarjeta-vieja .deudor-antiguedad svg {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.deudor-tarjeta-accion {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 10px 12px;
+  color: #fff;
+  background: #2563eb;
+  border: 0;
+  border-radius: 11px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, gap 0.15s ease;
+}
+
+.deudor-tarjeta-accion:hover {
+  gap: 10px;
+  background: #1d4ed8;
+}
+
+.deudor-tarjeta-al-dia .deudor-tarjeta-accion {
+  color: #334155;
+  background: #f1f4f9;
+}
+
+.deudor-tarjeta-al-dia .deudor-tarjeta-accion:hover {
+  background: #e5eaf2;
+}
+
+/* Ordenar: "Más plata" / "Más antigua" */
+.deudores-orden {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.deudores-orden > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #64748b;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.deudores-buscador {
+  max-width: 420px;
+}

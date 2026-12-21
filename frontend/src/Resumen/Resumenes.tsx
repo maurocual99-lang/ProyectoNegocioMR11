@@ -8,6 +8,7 @@ import {
   CCard,
   CCardBody,
   CCol,
+  CCollapse,
   CFormInput,
   CFormLabel,
   CFormSelect,
@@ -19,6 +20,7 @@ import {
 
 import {
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   DollarSign,
@@ -308,6 +310,18 @@ export default function Resumenes() {
 
   const deudores =
     reporte?.deudores ?? [];
+
+  const [mostrarDeudores, setMostrarDeudores] = useState(false);
+
+  const totalDeudores = deudores.reduce(
+    (suma, cliente) => suma + Number(cliente.deuda_total || 0),
+    0
+  );
+
+  const maxDeudor = Math.max(
+    1,
+    ...deudores.map((cliente) => Number(cliente.deuda_total || 0))
+  );
 
 
   /* ====================================================
@@ -1157,147 +1171,6 @@ export default function Resumenes() {
 
 
           {/* =================================================
-              PERSONAS CON DEUDA
-
-              IMPORTANTE:
-              Esta tarjeta va AFUERA de reporte-kpis.
-          ================================================= */}
-
-          <CCard className="mb-3">
-
-            <CCardBody>
-
-              <div
-                className="
-                  d-flex
-                  align-items-center
-                  gap-2
-                  mb-3
-                "
-              >
-
-                <Users
-                  size={20}
-                  color="#dc2626"
-                />
-
-                <h4
-                  className="mb-0"
-                >
-                  Personas con deuda
-                </h4>
-
-              </div>
-
-
-              {deudores.length === 0 ? (
-
-                <div
-                  className="
-                    text-muted
-                    text-center
-                    py-4
-                  "
-                >
-                  No hay clientes con deuda.
-                </div>
-
-              ) : (
-
-                deudores.map(
-                  (cliente) => (
-
-                    <div
-                      key={cliente.id}
-                      className="
-                        d-flex
-                        justify-content-between
-                        align-items-center
-                        py-3
-                      "
-                      style={{
-                        borderBottom:
-                          "1px solid #e5e7eb",
-                      }}
-                    >
-
-                      <div className="deudor-item">
-
-                        <strong>
-                          {cliente.nombre}
-                          {" "}
-                          {cliente.apellido}
-                        </strong>
-
-
-                        {cliente.apodo && (
-
-                          <div
-                            className="
-                              text-muted
-                            "
-                          >
-                            {cliente.apodo}
-                          </div>
-
-                        )}
-
-
-                        <small
-                          className="
-                            text-muted
-                          "
-                        >
-                              {
-                                cliente
-                                  .ventas_pendientes
-                              }
-
-                              {" "}
-
-                              {
-                                cliente
-                                  .ventas_pendientes === 1
-                                  ? "venta pendiente"
-                                  : "ventas pendientes"
-                              }
-                        </small>
-
-                      </div>
-
-
-                      <strong
-                        style={{
-                          color:
-                            "#dc2626",
-                          fontSize:
-                            "1.1rem",
-                          whiteSpace:
-                            "nowrap",
-                        }}
-                      >
-                        $
-                        {
-                          dinero(
-                            cliente
-                              .deuda_total
-                          )
-                        }
-                      </strong>
-
-                    </div>
-
-                  )
-                )
-
-              )}
-
-            </CCardBody>
-
-          </CCard>
-
-
-          {/* =================================================
               GRÁFICOS
           ================================================= */}
 
@@ -1344,6 +1217,88 @@ export default function Resumenes() {
             </CCol>
 
           </CRow>
+
+
+          {/* =================================================
+              PERSONAS CON DEUDA (desplegable)
+              Va AFUERA de reporte-kpis y después de los gráficos.
+          ================================================= */}
+
+          <CCard className="mb-3 reporte-deudores-card">
+
+            <button
+              type="button"
+              className="reporte-deudores-toggle"
+              aria-expanded={mostrarDeudores}
+              aria-controls="reporte-deudores-lista"
+              onClick={() => setMostrarDeudores((abierto) => !abierto)}
+              disabled={deudores.length === 0}
+            >
+              <span className="reporte-deudores-icono">
+                <Users size={20} />
+              </span>
+
+              <span className="reporte-deudores-titulo">
+                <strong>Personas con deuda</strong>
+                <small>
+                  {deudores.length === 0
+                    ? "No hay clientes con deuda."
+                    : `${deudores.length} ${deudores.length === 1 ? "persona debe" : "personas deben"} · tocá para ${mostrarDeudores ? "ocultar" : "ver"} la lista`}
+                </small>
+              </span>
+
+              {deudores.length > 0 && (
+                <span className="reporte-deudores-total">
+                  <small>Total adeudado</small>
+                  <strong>${dinero(totalDeudores)}</strong>
+                </span>
+              )}
+
+              {deudores.length > 0 && (
+                <ChevronDown
+                  size={20}
+                  className={`reporte-deudores-flecha ${mostrarDeudores ? "reporte-deudores-flecha-abierta" : ""}`}
+                />
+              )}
+            </button>
+
+            <CCollapse visible={mostrarDeudores && deudores.length > 0}>
+              <div id="reporte-deudores-lista" className="reporte-deudores-lista">
+                {deudores.map((cliente) => (
+                  <div key={cliente.id} className="reporte-deudor-fila">
+                    <span className="reporte-deudor-avatar">
+                      {cliente.nombre.charAt(0)}
+                      {cliente.apellido.charAt(0)}
+                    </span>
+
+                    <div className="reporte-deudor-datos">
+                      <strong>
+                        {cliente.nombre} {cliente.apellido}
+                        {cliente.apodo && <span> · “{cliente.apodo}”</span>}
+                      </strong>
+                      <small>
+                        {cliente.ventas_pendientes}{" "}
+                        {cliente.ventas_pendientes === 1 ? "venta pendiente" : "ventas pendientes"}
+                      </small>
+                    </div>
+
+                    <div className="reporte-deudor-barra" aria-hidden="true">
+                      <span
+                        style={{
+                          width: `${Math.max(4, (Number(cliente.deuda_total) / maxDeudor) * 100)}%`,
+                        }}
+                      />
+                    </div>
+
+                    <strong className="reporte-deudor-monto">
+                      ${dinero(cliente.deuda_total)}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            </CCollapse>
+
+          </CCard>
 
 
           {/* =================================================

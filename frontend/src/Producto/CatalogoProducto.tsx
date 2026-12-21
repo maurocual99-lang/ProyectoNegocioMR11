@@ -41,6 +41,7 @@ import {
 } from "@coreui/react";
 
 import {
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 
@@ -271,6 +272,23 @@ function Catalogo() {
 
   const navigate =
     useNavigate();
+
+  const location =
+    useLocation();
+
+  /* Si venimos de "Agregar producto", abrimos el alta directamente. */
+  const [abrirNuevoProducto] =
+    useState(
+      () =>
+        (location.state as { nuevoProducto?: boolean } | null)
+          ?.nuevoProducto === true
+    );
+
+  useEffect(() => {
+    if (abrirNuevoProducto) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [abrirNuevoProducto, location.pathname, navigate]);
 
 
   const [
@@ -934,11 +952,6 @@ function Catalogo() {
 
 
   const headerStyle = {
-    background:
-      "#2563eb",
-
-    color:
-      "#ffffff",
 
     textAlign:
       "center" as const,
@@ -1111,6 +1124,9 @@ function Catalogo() {
           <ProductoCreate
             recargar={
               cargarProductos
+            }
+            abrirAlIniciar={
+              abrirNuevoProducto
             }
           />
 
@@ -1382,10 +1398,10 @@ function Catalogo() {
                   "auto",
 
                 border:
-                  "1px solid #d8dbe0",
+                  "1px solid #e6ebf2",
 
                 borderRadius:
-                  "8px",
+                  "14px",
               }}
             >
 
@@ -1666,7 +1682,8 @@ function Catalogo() {
                                       justify-content-center
                                       align-items-center
                                       gap-2
-                                      flex-wrap
+                                      flex-nowrap
+                                      catalogo-acciones
                                     "
                                   >
 
