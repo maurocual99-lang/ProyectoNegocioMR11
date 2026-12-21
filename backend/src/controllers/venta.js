@@ -640,13 +640,83 @@ async function quitarCliente(
   }
 }
 
+/*
+ * Ejecuta una operación del modelo que devuelve el resumen de la venta,
+ * o { error } con el resumen si la operación no se pudo hacer.
+ */
+function responderResumen(
+  operacion,
+  mensajeError
+) {
+  return async (req, res) => {
+    try {
+      const resultado =
+        await operacion(req);
+
+      if (resultado.error) {
+        return res
+          .status(400)
+          .json(resultado);
+      }
+
+      res.json(resultado);
+    } catch (error) {
+      console.error(
+        `${mensajeError}:`,
+        error
+      );
+
+      res
+        .status(500)
+        .json({
+          mensaje: mensajeError,
+        });
+    }
+  };
+}
+
+const agregarProductoPorId =
+  responderResumen(
+    (req) =>
+      ventaModel.agregarProductoPorId(
+        req.params.venta_id,
+        req.body.producto_id,
+        req.body.cantidad
+      ),
+    "No se pudo agregar el producto"
+  );
+
+const agregarMontoLibre =
+  responderResumen(
+    (req) =>
+      ventaModel.agregarMontoLibre(
+        req.params.venta_id,
+        req.body.monto,
+        req.body.descripcion
+      ),
+    "No se pudo agregar el monto"
+  );
+
+const eliminarRenglon =
+  responderResumen(
+    (req) =>
+      ventaModel.eliminarRenglon(
+        req.params.venta_id,
+        req.params.detalle_id
+      ),
+    "No se pudo quitar el renglón"
+  );
+
 module.exports = {
   crearVenta,
   obtenerResumen,
   agregarProducto,
+  agregarProductoPorId,
   agregarProductoPeso,
+  agregarMontoLibre,
   actualizarCantidad,
   eliminarProducto,
+  eliminarRenglon,
   finalizarVenta,
   obtenerDeudas,
   procesarPago,

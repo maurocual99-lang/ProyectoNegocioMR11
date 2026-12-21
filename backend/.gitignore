@@ -1,2 +1,5 @@
 node_modules/
 .env
+# Copias locales de configuración: pueden tener contraseñas.
+.env.*
+!.env.example

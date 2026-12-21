@@ -65,13 +65,16 @@ async function obtenerResumen(
     await db.query(
       `
         SELECT
+          dv.id AS detalle_id,
           dv.producto_id,
           dv.cantidad,
           dv.precio_unitario,
           dv.subtotal,
-          p.nombre,
+          COALESCE(p.nombre, dv.descripcion) AS nombre,
 
           CASE
+            WHEN dv.producto_id IS NULL THEN 'MONTO'
+
             WHEN
               COALESCE(
                 p.tipo_venta::text,
@@ -103,7 +106,7 @@ async function obtenerResumen(
 
         FROM detalle_venta dv
 
-        JOIN producto p
+        LEFT JOIN producto p
           ON p.id =
              dv.producto_id
 
@@ -151,8 +154,13 @@ async function obtenerResumen(
       0
     );
 
+  // Los montos libres no son productos: suman al total pero no se cuentan.
   const cantidadProductos =
-    detalle.length;
+    detalle.filter(
+      (item) =>
+        item.tipo_venta !==
+        "MONTO"
+    ).length;
 
   const cantidadUnidades =
     detalle
@@ -255,6 +263,76 @@ async function agregarProductoAVenta(
     };
   }
 
+  return await sumarUnidades(
+    venta_id,
+    producto,
+    1
+  );
+}
+
+/*
+ * Agrega un producto por unidad elegido de la lista (sirve para los que no
+ * tienen código de barras).
+ */
+async function agregarProductoPorId(
+  venta_id,
+  producto_id,
+  cantidad
+) {
+  const cantidadNumero =
+    Number(cantidad);
+
+  if (
+    !Number.isInteger(cantidadNumero) ||
+    cantidadNumero <= 0
+  ) {
+    return {
+      existe: true,
+      error: "La cantidad debe ser un número entero mayor que cero.",
+      ...(await obtenerResumen(venta_id)),
+    };
+  }
+
+  const resultado =
+    await db.query(
+      `
+        SELECT *
+        FROM producto
+        WHERE
+          id = $1
+          AND activo = TRUE
+      `,
+      [
+        producto_id,
+      ]
+    );
+
+  const producto =
+    resultado.rows[0];
+
+  if (!producto) {
+    return {
+      existe: false,
+      error: "No se encontró el producto.",
+      ...(await obtenerResumen(venta_id)),
+    };
+  }
+
+  return await sumarUnidades(
+    venta_id,
+    producto,
+    cantidadNumero
+  );
+}
+
+/*
+ * Suma `cantidad` unidades de un producto a la venta, controlando el stock.
+ */
+async function sumarUnidades(
+  venta_id,
+  producto,
+  cantidad
+) {
   const porPeso =
     String(
       producto.tipo_venta ||
@@ -271,11 +349,24 @@ async function agregarProductoAVenta(
 
       error:
         `"${producto.nombre}" se vende por peso. ` +
-        `Usá el botón "Producto por peso".`,
+        `Usá el botón "Buscar producto".`,
 
       ...(await obtenerResumen(
         venta_id
       )),
+    };
+  }
+
+  const errorVenta =
+    await obtenerVentaAbierta(
+      venta_id
+    );
+
+  if (errorVenta) {
+    return {
+      existe: true,
+      error: errorVenta,
+      ...(await obtenerResumen(venta_id)),
     };
   }
 
@@ -306,7 +397,7 @@ async function agregarProductoAVenta(
       : 0;
 
   const nuevaCantidad =
-    actual + 1;
+    actual + cantidad;
 
   if (
     nuevaCantidad >
@@ -370,10 +461,10 @@ async function agregarProductoAVenta(
         VALUES (
           $1,
           $2,
-          1::numeric,
+          $4::numeric,
           $3::numeric,
           ROUND(
-            $3::numeric,
+            $3::numeric * $4::numeric,
             2
           )
         )
@@ -382,6 +473,7 @@ async function agregarProductoAVenta(
         venta_id,
         producto.id,
         producto.precio,
+        cantidad,
       ]
     );
   }
@@ -470,6 +562,18 @@ async function agregarProductoPorPeso(
       ...(await obtenerResumen(
         venta_id
       )),
+    };
+  }
+
+  const errorVenta =
+    await obtenerVentaAbierta(
+      venta_id
+    );
+
+  if (errorVenta) {
+    return {
+      error: errorVenta,
+      ...(await obtenerResumen(venta_id)),
     };
   }
 
@@ -640,6 +744,18 @@ async function actualizarCantidad(
   producto_id,
   delta
 ) {
+  const errorVenta =
+    await obtenerVentaAbierta(
+      venta_id
+    );
+
+  if (errorVenta) {
+    return {
+      error: errorVenta,
+      ...(await obtenerResumen(venta_id)),
+    };
+  }
+
   const productoResult =
     await db.query(
       `
@@ -822,6 +938,158 @@ async function eliminarProductoDeVenta(
   );
 }
 
+const DESCRIPCION_MONTO_POR_DEFECTO = "Varios";
+const MONTO_LIBRE_MAXIMO = 99999999;
+
+async function obtenerVentaAbierta(
+  venta_id
+) {
+  const resultado =
+    await db.query(
+      `
+        SELECT id, finalizada
+        FROM venta
+        WHERE id = $1
+      `,
+      [
+        venta_id,
+      ]
+    );
+
+  const venta =
+    resultado.rows[0];
+
+  if (!venta) {
+    return "La venta no existe.";
+  }
+
+  if (venta.finalizada) {
+    return "La venta ya fue finalizada.";
+  }
+
+  return null;
+}
+
+/*
+ * Monto libre: un importe que se cobra sin ser un producto cargado.
+ * No tiene producto_id y no descuenta stock.
+ */
+async function agregarMontoLibre(
+  venta_id,
+  monto,
+  descripcion
+) {
+  const importe =
+    Math.round(
+      Number(monto) * 100
+    ) / 100;
+
+  if (
+    !Number.isFinite(importe) ||
+    importe <= 0 ||
+    importe > MONTO_LIBRE_MAXIMO
+  ) {
+    return {
+      error: "Ingresá un monto mayor que cero.",
+      ...(await obtenerResumen(venta_id)),
+    };
+  }
+
+  const descripcionLimpia =
+    String(descripcion || "")
+      .trim()
+      .slice(0, 120) ||
+    DESCRIPCION_MONTO_POR_DEFECTO;
+
+  const errorVenta =
+    await obtenerVentaAbierta(
+      venta_id
+    );
+
+  if (errorVenta) {
+    return {
+      error: errorVenta,
+      ...(await obtenerResumen(venta_id)),
+    };
+  }
+
+  await db.query(
+    `
+      INSERT INTO detalle_venta (
+        venta_id,
+        producto_id,
+        descripcion,
+        cantidad,
+        precio_unitario,
+        subtotal
+      )
+      VALUES (
+        $1,
+        NULL,
+        $2,
+        1::numeric,
+        $3::numeric,
+        $3::numeric
+      )
+    `,
+    [
+      venta_id,
+      descripcionLimpia,
+      importe,
+    ]
+  );
+
+  await actualizarTotalVenta(
+    venta_id
+  );
+
+  return await obtenerResumen(
+    venta_id
+  );
+}
+
+/*
+ * Quita un renglón por su id. Se usa para los montos libres, que no tienen
+ * producto con el que identificarlos.
+ */
+async function eliminarRenglon(
+  venta_id,
+  detalle_id
+) {
+  const errorVenta =
+    await obtenerVentaAbierta(
+      venta_id
+    );
+
+  if (errorVenta) {
+    return {
+      error: errorVenta,
+      ...(await obtenerResumen(venta_id)),
+    };
+  }
+
+  await db.query(
+    `
+      DELETE FROM detalle_venta
+      WHERE
+        id = $1
+        AND venta_id = $2
+    `,
+    [
+      detalle_id,
+      venta_id,
+    ]
+  );
+
+  await actualizarTotalVenta(
+    venta_id
+  );
+
+  return await obtenerResumen(
+    venta_id
+  );
+}
+
 async function finalizarVenta(
   venta_id,
   monto_pagado
@@ -910,7 +1178,7 @@ async function finalizarVenta(
             dv.cantidad,
             p.nombre
           FROM detalle_venta dv
-          JOIN producto p
+          LEFT JOIN producto p
             ON p.id =
                dv.producto_id
           WHERE
@@ -934,6 +1202,11 @@ async function finalizarVenta(
       const item of
         detalleResult.rows
     ) {
+      // Los montos libres no tienen producto: no descuentan stock.
+      if (!item.producto_id) {
+        continue;
+      }
+
       const resultado =
         await client.query(
           `
@@ -1056,10 +1329,12 @@ async function obtenerDeudasPorCliente(
             dv.id,
             dv.producto_id,
 
-            p.nombre
+            COALESCE(p.nombre, dv.descripcion)
               AS producto_nombre,
 
             CASE
+              WHEN dv.producto_id IS NULL THEN 'MONTO'
+
               WHEN
                 COALESCE(
                   p.tipo_venta::text,
@@ -1095,7 +1370,7 @@ async function obtenerDeudasPorCliente(
 
           FROM detalle_venta dv
 
-          JOIN producto p
+          LEFT JOIN producto p
             ON p.id =
                dv.producto_id
 
@@ -1715,9 +1990,12 @@ module.exports = {
   crearVentaVacia,
   obtenerResumen,
   agregarProductoAVenta,
+  agregarProductoPorId,
   agregarProductoPorPeso,
+  agregarMontoLibre,
   actualizarCantidad,
   eliminarProductoDeVenta,
+  eliminarRenglon,
   finalizarVenta,
   obtenerDeudasPorCliente,
   registrarPago,

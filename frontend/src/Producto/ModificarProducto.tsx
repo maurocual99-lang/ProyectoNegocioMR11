@@ -429,26 +429,6 @@ function ModificarProducto({
 
 
     if (
-      tipoVenta ===
-      "UNIDAD"
-      &&
-      !codigoLimpio
-    ) {
-
-      setMensaje({
-        tipo:
-          "danger",
-
-        texto:
-          "Los productos por unidad necesitan código de barras.",
-      });
-
-      return;
-
-    }
-
-
-    if (
       !Number.isFinite(
         stock
       )

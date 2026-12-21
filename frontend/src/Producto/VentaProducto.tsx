@@ -1,13 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { FormEvent, KeyboardEvent, MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  Banknote,
   Barcode,
   CheckCircle2,
   DollarSign,
   HandCoins,
   LogOut,
   Minus,
+  Package,
+  PackageSearch,
   Plus,
   Scale,
   Search,
@@ -42,29 +45,33 @@ import AgregarDeuda, {
   type ClienteDeuda,
 } from "../clienteDeudor/AgregarDeuda";
 import { useConfirmacionVenta } from "../ConfirmacionVenta";
+import { useLectorCodigo } from "./useLectorCodigo";
 import "./VentaProducto.css";
 
 const API_URL = "http://127.0.0.1:3000";
 const BILLETES_RAPIDOS = [10000, 20000];
-type TipoVenta = "UNIDAD" | "PESO";
+type TipoProducto = "UNIDAD" | "PESO";
+/** MONTO: monto libre, un importe sin producto que no descuenta stock. */
+type TipoRenglon = TipoProducto | "MONTO";
 
 interface DetalleItem {
-  producto_id: number;
+  detalle_id: number;
+  producto_id: number | null;
   nombre: string;
   precio_unitario: number;
   cantidad: number;
   subtotal: number;
-  tipo_venta?: TipoVenta;
+  tipo_venta?: TipoRenglon;
 }
 
-interface ProductoPeso {
+interface ProductoVenta {
   id: number;
   nombre: string;
+  codigo_barra: string | null;
   precio: number;
   stock: number;
   categoria: string;
-  tipo_venta: TipoVenta;
-  activo?: boolean;
+  tipo_venta: TipoProducto;
 }
 
 interface ResumenResponse {
@@ -98,7 +105,9 @@ function esCategoriaPorPeso(categoria: string) {
 
 function VentaProducto() {
   const navigate = useNavigate();
-  const { setVentaEnCurso, setRutaPendiente } = useConfirmacionVenta();
+  const { setVentaEnCurso, rutaPendiente, setRutaPendiente } =
+    useConfirmacionVenta();
+  const campoEscaner = useRef<HTMLInputElement>(null);
   const [confirmarCancelacion, setConfirmarCancelacion] = useState(false);
   // Ayuda para calcular el vuelto: no se guarda con la venta.
   const [pagaCon, setPagaCon] = useState("");
@@ -118,16 +127,59 @@ function VentaProducto() {
   const [pesoTotalKg, setPesoTotalKg] = useState(0);
   const [error, setError] = useState("");
 
-  const [mostrarPeso, setMostrarPeso] = useState(false);
-  const [productosPeso, setProductosPeso] = useState<ProductoPeso[]>([]);
-  const [productoPeso, setProductoPeso] = useState<ProductoPeso | null>(null);
+  // "Buscar producto": por nombre, para los que no tienen código o se venden por peso.
+  const [mostrarBuscador, setMostrarBuscador] = useState(false);
+  const [productos, setProductos] = useState<ProductoVenta[]>([]);
+  const [productoElegido, setProductoElegido] = useState<ProductoVenta | null>(null);
   const [gramos, setGramos] = useState("");
-  const [busquedaPeso, setBusquedaPeso] = useState("");
-  const [cargandoProductosPeso, setCargandoProductosPeso] = useState(false);
-  const [guardandoPeso, setGuardandoPeso] = useState(false);
-  const [errorPeso, setErrorPeso] = useState("");
+  const [unidades, setUnidades] = useState("1");
+  const [busqueda, setBusqueda] = useState("");
+  const [cargandoProductos, setCargandoProductos] = useState(false);
+  const [guardandoProducto, setGuardandoProducto] = useState(false);
+  const [errorBuscador, setErrorBuscador] = useState("");
+
+  // "Monto libre": un importe sin producto.
+  const [mostrarMonto, setMostrarMonto] = useState(false);
+  const [montoLibre, setMontoLibre] = useState("");
+  const [descripcionMonto, setDescripcionMonto] = useState("");
+  const [guardandoMonto, setGuardandoMonto] = useState(false);
+  const [errorMonto, setErrorMonto] = useState("");
 
   const hayVentaEnCurso = ventaId !== null && detalle.length > 0;
+
+  const hayCartelAbierto =
+    mostrarBuscador ||
+    mostrarMonto ||
+    mostrarModalDeuda ||
+    confirmarCancelacion ||
+    rutaPendiente !== null;
+
+  const hayCartelAbiertoActual = useRef(hayCartelAbierto);
+  hayCartelAbiertoActual.current = hayCartelAbierto;
+
+  /*
+   * Deja el cursor en el campo de código para que la lectora escriba ahí.
+   * Se espera un cuadro para que antes se abra o cierre el cartel que
+   * corresponda, y no se le quita el foco a un cartel abierto.
+   */
+  const enfocarEscaner = useCallback(() => {
+    requestAnimationFrame(() => {
+      if (
+        hayCartelAbiertoActual.current ||
+        document.querySelector(".modal.show")
+      ) {
+        return;
+      }
+
+      campoEscaner.current?.focus();
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!hayCartelAbierto) {
+      enfocarEscaner();
+    }
+  }, [hayCartelAbierto, enfocarEscaner]);
 
   useEffect(() => {
     setVentaEnCurso(hayVentaEnCurso);
@@ -147,45 +199,53 @@ function VentaProducto() {
     return () => window.removeEventListener("beforeunload", confirmarCierre);
   }, [hayVentaEnCurso]);
 
-  const productosPesoFiltrados = useMemo(() => {
-    const busqueda = normalizarTexto(busquedaPeso);
+  const productosFiltrados = useMemo(() => {
+    const texto = normalizarTexto(busqueda);
 
-    if (!busqueda) {
-      return productosPeso;
+    if (!texto) {
+      return productos;
     }
 
-    return productosPeso.filter(
+    return productos.filter(
       (producto) =>
-        normalizarTexto(producto.nombre).includes(busqueda) ||
-        normalizarTexto(producto.categoria).includes(busqueda)
+        normalizarTexto(producto.nombre).includes(texto) ||
+        normalizarTexto(producto.categoria).includes(texto) ||
+        normalizarTexto(producto.codigo_barra || "").includes(texto)
     );
-  }, [busquedaPeso, productosPeso]);
+  }, [busqueda, productos]);
+
+  const elegidoPorPeso = productoElegido?.tipo_venta === "PESO";
 
   const gramosNumero = Number(gramos);
   const cantidadKg = Number.isFinite(gramosNumero)
     ? gramosNumero / 1000
     : 0;
+  const unidadesNumero = Number(unidades);
 
-  const pesoValido =
-    productoPeso !== null &&
-    Number.isFinite(gramosNumero) &&
-    gramosNumero > 0;
+  // Kilos para los productos por peso, unidades para el resto.
+  const cantidadElegida = elegidoPorPeso ? cantidadKg : unidadesNumero;
 
-  const cantidadYaEnVenta = productoPeso
+  const cantidadValida =
+    productoElegido !== null &&
+    (elegidoPorPeso
+      ? Number.isFinite(gramosNumero) && gramosNumero > 0
+      : Number.isInteger(unidadesNumero) && unidadesNumero > 0);
+
+  const cantidadYaEnVenta = productoElegido
     ? Number(
-        detalle.find((item) => item.producto_id === productoPeso.id)?.cantidad ||
-          0
+        detalle.find((item) => item.producto_id === productoElegido.id)
+          ?.cantidad || 0
       )
     : 0;
 
-  const pesoExcedeStock =
-    productoPeso !== null &&
-    pesoValido &&
-    cantidadYaEnVenta + cantidadKg > Number(productoPeso.stock);
+  const excedeStock =
+    productoElegido !== null &&
+    cantidadValida &&
+    cantidadYaEnVenta + cantidadElegida > Number(productoElegido.stock);
 
-  const subtotalPeso =
-    productoPeso && pesoValido
-      ? cantidadKg * Number(productoPeso.precio)
+  const subtotalElegido =
+    productoElegido && cantidadValida
+      ? cantidadElegida * Number(productoElegido.precio)
       : 0;
 
   function formatearDinero(valor: number) {
@@ -206,6 +266,12 @@ function VentaProducto() {
       minimumFractionDigits: 0,
       maximumFractionDigits: 3,
     })} kg`;
+  }
+
+  function formatearStock(producto: ProductoVenta) {
+    return producto.tipo_venta === "PESO"
+      ? formatearPeso(producto.stock)
+      : `${Number(producto.stock).toLocaleString("es-AR")} u.`;
   }
 
   function actualizarDesdeRespuesta(data: ResumenResponse) {
@@ -312,13 +378,59 @@ function VentaProducto() {
     }
   }
 
-  async function abrirProductosPeso() {
-    setMostrarPeso(true);
-    setProductoPeso(null);
+  // Escaneos con el cursor fuera del campo de código.
+  useLectorCodigo({
+    activo: !hayCartelAbierto,
+    campoEscaner,
+    onEscaneo: (codigo) => {
+      // Con un cartel abierto (por ejemplo "¡Éxito!" al finalizar) no se agrega nada.
+      if (document.querySelector(".modal.show")) return;
+
+      void escanear(codigo);
+      enfocarEscaner();
+    },
+  });
+
+  function alHacerClicEnPagina(evento: MouseEvent<HTMLDivElement>) {
+    // Un clic en cualquier lugar que no sea un campo devuelve el cursor al escáner.
+    const destino = evento.target as HTMLElement;
+
+    if (destino.closest("input, textarea, select, label")) {
+      return;
+    }
+
+    enfocarEscaner();
+  }
+
+  function cerrarBuscador() {
+    if (guardandoProducto) return;
+
+    setMostrarBuscador(false);
+    setProductoElegido(null);
+    setErrorBuscador("");
+  }
+
+  function elegirProducto(producto: ProductoVenta) {
+    setProductoElegido(producto);
     setGramos("");
-    setBusquedaPeso("");
-    setErrorPeso("");
-    setCargandoProductosPeso(true);
+    setUnidades("1");
+    setErrorBuscador("");
+  }
+
+  function sumarUnidades(delta: number) {
+    const actual = Number.isInteger(unidadesNumero) ? unidadesNumero : 1;
+    setUnidades(String(Math.max(1, actual + delta)));
+    setErrorBuscador("");
+  }
+
+  async function abrirBuscador() {
+    setMostrarBuscador(true);
+    setProductoElegido(null);
+    setGramos("");
+    setUnidades("1");
+    setBusqueda("");
+    setErrorBuscador("");
+    setCargandoProductos(true);
 
     try {
       const respuesta = await fetch(`${API_URL}/productos`);
@@ -337,72 +449,73 @@ function VentaProducto() {
           : [];
 
       /*
-       * Además de tipo_venta=PESO, incluimos categorías viejas.
-       * Así una zanahoria/fiambre creado antes de este cambio
-       * también aparece en la búsqueda.
+       * Se marcan por peso también las categorías viejas, para que una
+       * zanahoria o un fiambre cargados como "unidad" se pidan en gramos.
        */
-      const disponibles: ProductoPeso[] = lista
-        .filter(
-          (producto: any) =>
-            producto.activo !== false &&
-            (producto.tipo_venta === "PESO" ||
-              esCategoriaPorPeso(producto.categoria))
-        )
+      const disponibles: ProductoVenta[] = lista
+        .filter((producto: any) => producto.activo !== false)
         .map((producto: any) => ({
           id: Number(producto.id),
           nombre: String(producto.nombre),
+          codigo_barra: producto.codigo_barra
+            ? String(producto.codigo_barra)
+            : null,
           precio: Number(producto.precio),
           stock: Number(producto.stock),
           categoria: String(producto.categoria || ""),
-          tipo_venta: producto.tipo_venta === "PESO" ? "PESO" : "UNIDAD",
-          activo: producto.activo,
+          tipo_venta:
+            producto.tipo_venta === "PESO" ||
+            esCategoriaPorPeso(producto.categoria)
+              ? "PESO"
+              : "UNIDAD",
         }))
-        .sort(
-          (
-            a: ProductoPeso,
-            b: ProductoPeso
-          ) =>
-            a.nombre.localeCompare(
-              b.nombre,
-              "es"
-            )
+        .sort((a: ProductoVenta, b: ProductoVenta) =>
+          a.nombre.localeCompare(b.nombre, "es")
         );
-      setProductosPeso(disponibles);
+      setProductos(disponibles);
     } catch (err) {
       console.error(err);
-      setProductosPeso([]);
-      setErrorPeso(
+      setProductos([]);
+      setErrorBuscador(
         err instanceof Error
           ? err.message
-          : "No se pudieron cargar los productos por peso."
+          : "No se pudieron cargar los productos."
       );
     } finally {
-      setCargandoProductosPeso(false);
+      setCargandoProductos(false);
     }
   }
 
-  async function agregarPorPeso() {
-    if (!productoPeso) {
-      setErrorPeso("Seleccioná un producto.");
+  async function agregarElegido() {
+    if (!productoElegido) {
+      setErrorBuscador("Seleccioná un producto.");
       return;
     }
 
-    if (!pesoValido) {
-      setErrorPeso("Ingresá un peso válido.");
-      return;
-    }
-
-    if (pesoExcedeStock) {
-      setErrorPeso(
-        `No hay stock suficiente. Disponible: ${formatearPeso(
-          Number(productoPeso.stock)
-        )}. Ya hay ${formatearPeso(cantidadYaEnVenta)} en esta venta.`
+    if (!cantidadValida) {
+      setErrorBuscador(
+        elegidoPorPeso
+          ? "Ingresá un peso válido."
+          : "Ingresá una cantidad entera mayor que cero."
       );
       return;
     }
 
-    setGuardandoPeso(true);
-    setErrorPeso("");
+    if (excedeStock) {
+      const enVenta = elegidoPorPeso
+        ? formatearPeso(cantidadYaEnVenta)
+        : `${cantidadYaEnVenta} u.`;
+
+      setErrorBuscador(
+        `No hay stock suficiente. Disponible: ${formatearStock(
+          productoElegido
+        )}. Ya hay ${enVenta} en esta venta.`
+      );
+      return;
+    }
+
+    setGuardandoProducto(true);
+    setErrorBuscador("");
     setError("");
 
     try {
@@ -412,44 +525,113 @@ function VentaProducto() {
         idVenta = await crearVenta();
       }
 
-      const respuesta = await fetch(
-        `${API_URL}/ventas/${idVenta}/productos-peso`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            producto_id: productoPeso.id,
-            cantidad_kg: cantidadKg,
-          }),
-        }
-      );
+      const [ruta, cuerpo] = elegidoPorPeso
+        ? [
+            "productos-peso",
+            { producto_id: productoElegido.id, cantidad_kg: cantidadKg },
+          ]
+        : [
+            "productos-id",
+            { producto_id: productoElegido.id, cantidad: unidadesNumero },
+          ];
+
+      const respuesta = await fetch(`${API_URL}/ventas/${idVenta}/${ruta}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cuerpo),
+      });
 
       const data: ResumenResponse = await respuesta.json();
 
       if (!respuesta.ok || data.error) {
-        setErrorPeso(
-          data.error ||
-            data.mensaje ||
-            "No se pudo agregar el producto por peso."
+        setErrorBuscador(
+          data.error || data.mensaje || "No se pudo agregar el producto."
         );
         return;
       }
 
       actualizarDesdeRespuesta(data);
-      setMostrarPeso(false);
-      setProductoPeso(null);
+      setMostrarBuscador(false);
+      setProductoElegido(null);
       setGramos("");
-      setBusquedaPeso("");
-      setErrorPeso("");
+      setUnidades("1");
+      setBusqueda("");
     } catch (err) {
       console.error(err);
-      setErrorPeso(
+      setErrorBuscador(
         err instanceof Error
           ? err.message
           : "No se pudo conectar con el servidor."
       );
     } finally {
-      setGuardandoPeso(false);
+      setGuardandoProducto(false);
+    }
+  }
+
+  function abrirMonto() {
+    setMontoLibre("");
+    setDescripcionMonto("");
+    setErrorMonto("");
+    setMostrarMonto(true);
+  }
+
+  function cerrarMonto() {
+    if (guardandoMonto) return;
+
+    setMostrarMonto(false);
+    setErrorMonto("");
+  }
+
+  async function agregarMonto(evento?: FormEvent<HTMLFormElement>) {
+    evento?.preventDefault();
+
+    const importe = Number(montoLibre);
+
+    if (!Number.isFinite(importe) || importe <= 0) {
+      setErrorMonto("Ingresá un monto mayor que cero.");
+      return;
+    }
+
+    setGuardandoMonto(true);
+    setErrorMonto("");
+    setError("");
+
+    try {
+      let idVenta = ventaId;
+
+      if (!idVenta) {
+        idVenta = await crearVenta();
+      }
+
+      const respuesta = await fetch(`${API_URL}/ventas/${idVenta}/montos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          monto: importe,
+          descripcion: descripcionMonto.trim(),
+        }),
+      });
+
+      const data: ResumenResponse = await respuesta.json();
+
+      if (!respuesta.ok || data.error) {
+        setErrorMonto(data.error || data.mensaje || "No se pudo agregar el monto.");
+        return;
+      }
+
+      actualizarDesdeRespuesta(data);
+      setMostrarMonto(false);
+      setMontoLibre("");
+      setDescripcionMonto("");
+    } catch (err) {
+      console.error(err);
+      setErrorMonto(
+        err instanceof Error
+          ? err.message
+          : "No se pudo conectar con el servidor."
+      );
+    } finally {
+      setGuardandoMonto(false);
     }
   }
 
@@ -486,14 +668,15 @@ function VentaProducto() {
     }
   }
 
-  async function eliminarProducto(productoId: number) {
+  // Quita un renglón (producto o monto libre) por su id.
+  async function eliminarRenglon(detalleId: number) {
     if (!ventaId) return;
 
     setError("");
 
     try {
       const respuesta = await fetch(
-        `${API_URL}/ventas/${ventaId}/productos/${productoId}`,
+        `${API_URL}/ventas/${ventaId}/renglones/${detalleId}`,
         { method: "DELETE" }
       );
 
@@ -565,11 +748,17 @@ function VentaProducto() {
     setCantidadUnidades(0);
     setPesoTotalKg(0);
     setError("");
-    setMostrarPeso(false);
-    setProductoPeso(null);
+    setMostrarBuscador(false);
+    setProductoElegido(null);
     setGramos("");
-    setBusquedaPeso("");
-    setErrorPeso("");
+    setUnidades("1");
+    setBusqueda("");
+    setErrorBuscador("");
+    setMostrarMonto(false);
+    setMontoLibre("");
+    setDescripcionMonto("");
+    setErrorMonto("");
+    enfocarEscaner();
   }
 
   function salirDeVentas() {
@@ -657,12 +846,12 @@ function VentaProducto() {
 
   return (
     <>
-      <div className="venta-page">
+      <div className="venta-page" onClick={alHacerClicEnPagina}>
         <header className="venta-page-header">
           <div>
             <h1>Ventas</h1>
             <p>
-              Escaneá productos o agregá frutas, verduras y fiambres por peso.
+              Escaneá productos, buscalos por nombre o agregá un monto libre.
             </p>
           </div>
 
@@ -705,6 +894,7 @@ function VentaProducto() {
 
                   <CInputGroup>
                     <CFormInput
+                      ref={campoEscaner}
                       value={codigoBarra}
                       onChange={(e) => setCodigoBarra(e.target.value)}
                       onKeyDown={handleKeyDown}
@@ -722,15 +912,27 @@ function VentaProducto() {
                   <span>Al escanear se suma automáticamente.</span>
                 </div>
 
-                <CButton
-                  color="primary"
-                  variant="outline"
-                  className="venta-boton-peso"
-                  onClick={() => void abrirProductosPeso()}
-                >
-                  <Scale size={18} />
-                  Producto por peso
-                </CButton>
+                <div className="venta-agregar-botones">
+                  <CButton
+                    color="primary"
+                    variant="outline"
+                    className="venta-boton-peso"
+                    onClick={() => void abrirBuscador()}
+                  >
+                    <PackageSearch size={18} />
+                    Buscar producto
+                  </CButton>
+
+                  <CButton
+                    color="success"
+                    variant="outline"
+                    className="venta-boton-peso"
+                    onClick={abrirMonto}
+                  >
+                    <Banknote size={18} />
+                    Monto libre
+                  </CButton>
+                </div>
               </div>
 
               {error && <div className="venta-error">{error}</div>}
@@ -752,7 +954,7 @@ function VentaProducto() {
                   <Barcode size={38} />
                   <strong>Todavía no hay productos</strong>
                   <span>
-                    Escaneá un código o usá “Producto por peso”.
+                    Escaneá un código, usá “Buscar producto” o “Monto libre”.
                   </span>
                 </div>
               ) : (
@@ -775,14 +977,20 @@ function VentaProducto() {
                     <CTableBody>
                       {detalle.map((item) => {
                         const tipo = item.tipo_venta || "UNIDAD";
+                        const productoId = item.producto_id;
 
                         return (
-                          <CTableRow key={item.producto_id}>
+                          <CTableRow key={item.detalle_id}>
                             <CTableDataCell>
                               <strong>{item.nombre}</strong>
                               {tipo === "PESO" && (
                                 <small className="venta-tipo-peso">
                                   Venta por peso
+                                </small>
+                              )}
+                              {tipo === "MONTO" && (
+                                <small className="venta-tipo-peso venta-tipo-monto">
+                                  Monto libre
                                 </small>
                               )}
                             </CTableDataCell>
@@ -793,16 +1001,13 @@ function VentaProducto() {
                             </CTableDataCell>
 
                             <CTableDataCell>
-                              {tipo === "UNIDAD" ? (
+                              {tipo === "UNIDAD" && productoId !== null ? (
                                 <div className="venta-cantidad-control">
                                   <CButton
                                     color="light"
                                     size="sm"
                                     onClick={() =>
-                                      void cambiarCantidad(
-                                        item.producto_id,
-                                        -1
-                                      )
+                                      void cambiarCantidad(productoId, -1)
                                     }
                                   >
                                     <Minus size={14} />
@@ -814,19 +1019,20 @@ function VentaProducto() {
                                     color="light"
                                     size="sm"
                                     onClick={() =>
-                                      void cambiarCantidad(
-                                        item.producto_id,
-                                        1
-                                      )
+                                      void cambiarCantidad(productoId, 1)
                                     }
                                   >
                                     <Plus size={14} />
                                   </CButton>
                                 </div>
-                              ) : (
+                              ) : tipo === "PESO" ? (
                                 <div className="venta-peso-badge">
                                   <Scale size={14} />
                                   {formatearPeso(item.cantidad)}
+                                </div>
+                              ) : (
+                                <div className="text-center text-body-secondary">
+                                  —
                                 </div>
                               )}
                             </CTableDataCell>
@@ -841,7 +1047,7 @@ function VentaProducto() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() =>
-                                  void eliminarProducto(item.producto_id)
+                                  void eliminarRenglon(item.detalle_id)
                                 }
                               >
                                 <Trash2 size={15} />
@@ -1126,49 +1332,47 @@ function VentaProducto() {
       </CModal>
 
       <CModal
-        visible={mostrarPeso}
-        onClose={() => {
-          if (!guardandoPeso) {
-            setMostrarPeso(false);
-            setErrorPeso("");
-          }
-        }}
+        visible={mostrarBuscador}
+        onClose={cerrarBuscador}
         alignment="center"
         size="lg"
       >
         <CModalHeader>
-          <CModalTitle>Agregar producto por peso</CModalTitle>
+          <CModalTitle>Buscar producto</CModalTitle>
         </CModalHeader>
 
         <CModalBody>
-          <CFormLabel>Buscar producto</CFormLabel>
+          <CFormLabel htmlFor="venta-busqueda">Buscar por nombre, categoría o código</CFormLabel>
 
           <CInputGroup className="mb-3">
             <CInputGroupText>
               <Search size={17} />
             </CInputGroupText>
             <CFormInput
-              value={busquedaPeso}
-              onChange={(e) => setBusquedaPeso(e.target.value)}
-              placeholder="Zanahoria, tomate, jamón, queso..."
-              disabled={cargandoProductosPeso}
+              id="venta-busqueda"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Pan, yerba suelta, tomate, jamón..."
+              disabled={cargandoProductos}
+              autoFocus
             />
           </CInputGroup>
 
-          {cargandoProductosPeso ? (
+          {cargandoProductos ? (
             <div className="text-center text-secondary py-4">
               Cargando productos...
             </div>
-          ) : productosPesoFiltrados.length === 0 ? (
+          ) : productosFiltrados.length === 0 ? (
             <div className="venta-peso-sin-resultados">
-              {productosPeso.length === 0
-                ? "No hay verduras, frutas, fiambres ni productos configurados por peso."
+              {productos.length === 0
+                ? "Todavía no hay productos cargados."
                 : "No se encontraron productos con esa búsqueda."}
             </div>
           ) : (
             <div className="venta-peso-productos">
-              {productosPesoFiltrados.map((producto) => {
-                const seleccionado = productoPeso?.id === producto.id;
+              {productosFiltrados.map((producto) => {
+                const seleccionado = productoElegido?.id === producto.id;
+                const porPeso = producto.tipo_venta === "PESO";
 
                 return (
                   <button
@@ -1177,93 +1381,144 @@ function VentaProducto() {
                     className={`venta-peso-producto ${
                       seleccionado ? "venta-peso-producto-activo" : ""
                     }`}
-                    onClick={() => {
-                      setProductoPeso(producto);
-                      setGramos("");
-                      setErrorPeso("");
-                    }}
+                    onClick={() => elegirProducto(producto)}
                   >
                     <div className="venta-peso-producto-cabecera">
                       <div>
                         <strong>{producto.nombre}</strong>
                         <small>{producto.categoria}</small>
                       </div>
-                      <Scale size={19} />
+                      {porPeso ? <Scale size={19} /> : <Package size={19} />}
                     </div>
 
                     <span className="venta-peso-precio">
-                      ${formatearDinero(producto.precio)} / kg
+                      ${formatearDinero(producto.precio)}
+                      {porPeso ? " / kg" : " c/u"}
                     </span>
-                    <small>Stock: {formatearPeso(producto.stock)}</small>
+                    <small>Stock: {formatearStock(producto)}</small>
                   </button>
                 );
               })}
             </div>
           )}
 
-          {productoPeso && (
+          {productoElegido && (
             <div className="venta-peso-carga">
               <div className="venta-peso-seleccion">
                 <div>
-                  <strong>{productoPeso.nombre}</strong>
+                  <strong>{productoElegido.nombre}</strong>
                   <span>
-                    ${formatearDinero(productoPeso.precio)} por kg
+                    ${formatearDinero(productoElegido.precio)}
+                    {elegidoPorPeso ? " por kg" : " por unidad"}
                   </span>
                 </div>
-                <span>Stock {formatearPeso(productoPeso.stock)}</span>
+                <span>Stock {formatearStock(productoElegido)}</span>
               </div>
 
-              <CFormLabel>Peso en gramos</CFormLabel>
+              {elegidoPorPeso ? (
+                <>
+                  <CFormLabel htmlFor="venta-gramos">Peso en gramos</CFormLabel>
 
-              <CInputGroup>
-                <CFormInput
-                  type="number"
-                  min="1"
-                  step="1"
-                  value={gramos}
-                  onChange={(e) => {
-                    setGramos(e.target.value);
-                    setErrorPeso("");
-                  }}
-                  placeholder="Ej: 350"
-                  autoFocus
-                />
-                <CInputGroupText>gramos</CInputGroupText>
-              </CInputGroup>
+                  <CInputGroup>
+                    <CFormInput
+                      id="venta-gramos"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={gramos}
+                      onChange={(e) => {
+                        setGramos(e.target.value);
+                        setErrorBuscador("");
+                      }}
+                      placeholder="Ej: 350"
+                      autoFocus
+                    />
+                    <CInputGroupText>gramos</CInputGroupText>
+                  </CInputGroup>
 
-              <div className="venta-peso-atajos">
-                {[100, 250, 500, 1000, 2000].map((valor) => (
-                  <CButton
-                    key={valor}
-                    type="button"
-                    color="light"
-                    onClick={() => {
-                      setGramos(String(valor));
-                      setErrorPeso("");
-                    }}
-                  >
-                    {valor >= 1000 ? `${valor / 1000} kg` : `${valor} g`}
-                  </CButton>
-                ))}
-              </div>
+                  <div className="venta-peso-atajos">
+                    {[100, 250, 500, 1000, 2000].map((valor) => (
+                      <CButton
+                        key={valor}
+                        type="button"
+                        color="light"
+                        onClick={() => {
+                          setGramos(String(valor));
+                          setErrorBuscador("");
+                        }}
+                      >
+                        {valor >= 1000 ? `${valor / 1000} kg` : `${valor} g`}
+                      </CButton>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <CFormLabel htmlFor="venta-unidades">Cantidad</CFormLabel>
 
-              {pesoValido && (
+                  <CInputGroup className="venta-unidades-control">
+                    <CButton
+                      type="button"
+                      color="light"
+                      onClick={() => sumarUnidades(-1)}
+                      aria-label="Una unidad menos"
+                    >
+                      <Minus size={15} />
+                    </CButton>
+                    <CFormInput
+                      id="venta-unidades"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={unidades}
+                      onChange={(e) => {
+                        setUnidades(e.target.value);
+                        setErrorBuscador("");
+                      }}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void agregarElegido();
+                        }
+                      }}
+                      autoFocus
+                    />
+                    <CButton
+                      type="button"
+                      color="light"
+                      onClick={() => sumarUnidades(1)}
+                      aria-label="Una unidad más"
+                    >
+                      <Plus size={15} />
+                    </CButton>
+                    <CInputGroupText>unidades</CInputGroupText>
+                  </CInputGroup>
+                </>
+              )}
+
+              {cantidadValida && (
                 <div
                   className={`venta-peso-calculo ${
-                    pesoExcedeStock ? "venta-peso-calculo-error" : ""
+                    excedeStock ? "venta-peso-calculo-error" : ""
                   }`}
                 >
-                  {pesoExcedeStock ? (
+                  {excedeStock ? (
                     <strong>
-                      El peso total supera el stock disponible.
+                      La cantidad supera el stock disponible.
                     </strong>
                   ) : (
                     <>
                       <span>
-                        {formatearPeso(cantidadKg)} × $
-                        {formatearDinero(productoPeso.precio)}/kg
+                        {elegidoPorPeso
+                          ? `${formatearPeso(cantidadKg)} × $${formatearDinero(
+                              productoElegido.precio
+                            )}/kg`
+                          : `${unidadesNumero} × $${formatearDinero(
+                              productoElegido.precio
+                            )}`}
                       </span>
-                      <strong>${formatearDinero(subtotalPeso)}</strong>
+                      <strong>${formatearDinero(subtotalElegido)}</strong>
                     </>
                   )}
                 </div>
@@ -1271,17 +1526,14 @@ function VentaProducto() {
             </div>
           )}
 
-          {errorPeso && <div className="venta-error mt-3">{errorPeso}</div>}
+          {errorBuscador && <div className="venta-error mt-3">{errorBuscador}</div>}
         </CModalBody>
 
         <CModalFooter>
           <CButton
             color="light"
-            disabled={guardandoPeso}
-            onClick={() => {
-              setMostrarPeso(false);
-              setErrorPeso("");
-            }}
+            disabled={guardandoProducto}
+            onClick={cerrarBuscador}
           >
             Cancelar
           </CButton>
@@ -1289,13 +1541,86 @@ function VentaProducto() {
           <CButton
             color="primary"
             disabled={
-              guardandoPeso || !productoPeso || !pesoValido || pesoExcedeStock
+              guardandoProducto ||
+              !productoElegido ||
+              !cantidadValida ||
+              excedeStock
             }
-            onClick={() => void agregarPorPeso()}
+            onClick={() => void agregarElegido()}
           >
-            {guardandoPeso ? "Agregando..." : "Agregar a la venta"}
+            {guardandoProducto ? "Agregando..." : "Agregar a la venta"}
           </CButton>
         </CModalFooter>
+      </CModal>
+
+      <CModal
+        visible={mostrarMonto}
+        onClose={cerrarMonto}
+        alignment="center"
+      >
+        <CForm onSubmit={(evento) => void agregarMonto(evento)}>
+          <CModalHeader>
+            <CModalTitle>Agregar monto libre</CModalTitle>
+          </CModalHeader>
+
+          <CModalBody>
+            <p className="venta-monto-ayuda">
+              Para cobrar algo que no está cargado como producto. Se suma al
+              total, no descuenta stock y se puede dejar fiado.
+            </p>
+
+            <CFormLabel htmlFor="venta-monto">Monto</CFormLabel>
+            <CInputGroup className="mb-3">
+              <CInputGroupText>$</CInputGroupText>
+              <CFormInput
+                id="venta-monto"
+                type="number"
+                min="0.01"
+                step="0.01"
+                inputMode="decimal"
+                value={montoLibre}
+                onChange={(e) => {
+                  setMontoLibre(e.target.value);
+                  setErrorMonto("");
+                }}
+                placeholder="Ej: 1500"
+                autoFocus
+              />
+            </CInputGroup>
+
+            <CFormLabel htmlFor="venta-monto-descripcion">
+              Descripción (opcional)
+            </CFormLabel>
+            <CFormInput
+              id="venta-monto-descripcion"
+              value={descripcionMonto}
+              onChange={(e) => setDescripcionMonto(e.target.value)}
+              placeholder="Varios"
+              maxLength={120}
+            />
+
+            {errorMonto && <div className="venta-error mt-3">{errorMonto}</div>}
+          </CModalBody>
+
+          <CModalFooter>
+            <CButton
+              type="button"
+              color="light"
+              disabled={guardandoMonto}
+              onClick={cerrarMonto}
+            >
+              Cancelar
+            </CButton>
+
+            <CButton
+              type="submit"
+              color="success"
+              disabled={guardandoMonto || !(Number(montoLibre) > 0)}
+            >
+              {guardandoMonto ? "Agregando..." : "Agregar a la venta"}
+            </CButton>
+          </CModalFooter>
+        </CForm>
       </CModal>
     </>
   );

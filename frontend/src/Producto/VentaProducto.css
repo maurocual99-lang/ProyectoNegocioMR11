@@ -62,11 +62,17 @@
 .venta-agregar-grid {
   display: grid;
   grid-template-columns:
-    minmax(260px, 1.25fr)
-    minmax(240px, 1fr)
-    minmax(190px, 0.65fr);
+    minmax(240px, 1.15fr)
+    minmax(200px, 0.85fr)
+    minmax(320px, 1fr);
   gap: 12px;
   align-items: end;
+}
+
+.venta-agregar-botones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
 .venta-info-escaner {
@@ -146,6 +152,21 @@
   display: block;
   margin-top: 2px;
   color: #64748b;
+}
+
+.venta-tipo-monto {
+  color: #15803d;
+}
+
+.venta-monto-ayuda {
+  margin-bottom: 14px;
+  color: #64748b;
+  font-size: 0.88rem;
+}
+
+.venta-unidades-control .form-control {
+  max-width: 110px;
+  text-align: center;
 }
 
 .venta-vacia {
@@ -663,7 +684,7 @@
     grid-template-columns: 1fr 1fr;
   }
 
-  .venta-boton-peso {
+  .venta-agregar-botones {
     grid-column: span 2;
   }
 
@@ -703,7 +724,7 @@
     grid-template-columns: 1fr;
   }
 
-  .venta-boton-peso {
+  .venta-agregar-botones {
     grid-column: auto;
   }
 

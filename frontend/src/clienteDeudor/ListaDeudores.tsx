@@ -46,9 +46,9 @@ interface Cliente {
 
 interface DetalleVenta {
   id: number;
-  producto_id: number;
+  producto_id: number | null;
   producto_nombre: string;
-  tipo_venta?: "UNIDAD" | "PESO";
+  tipo_venta?: "UNIDAD" | "PESO" | "MONTO";
   cantidad: number | string;
   precio_unitario: number | string;
   subtotal: number | string;

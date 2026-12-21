@@ -53,6 +53,23 @@ router.post(
   ventaController.agregarProducto
 );
 
+// Producto por unidad elegido de la lista (con o sin código de barras).
+router.post(
+  "/:venta_id/productos-id",
+  ventaController.agregarProductoPorId
+);
+
+// Monto libre: importe sin producto, no descuenta stock.
+router.post(
+  "/:venta_id/montos",
+  ventaController.agregarMontoLibre
+);
+
+router.delete(
+  "/:venta_id/renglones/:detalle_id",
+  ventaController.eliminarRenglon
+);
+
 router.put(
   "/:venta_id/productos/:producto_id",
   ventaController.actualizarCantidad

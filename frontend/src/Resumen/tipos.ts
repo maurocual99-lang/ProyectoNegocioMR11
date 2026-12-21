@@ -1,13 +1,14 @@
 export type TipoVentaReporte =
   | "UNIDAD"
-  | "PESO";
+  | "PESO"
+  | "MONTO";
 
 
 export interface DetalleVentaReporte {
 
   id: number;
 
-  producto_id: number;
+  producto_id: number | null;
 
   producto_nombre: string;
 

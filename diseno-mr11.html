@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diseño de MR11 · Mini Mercado Ruta 11</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --menu-arriba: #2298c7;
+    --menu-abajo: #137ca7;
+    --azul: #2563eb;
+    --azul-oscuro: #1d4ed8;
+    --azul-suave: #eff6ff;
+    --verde: #16a34a;
+    --verde-oscuro: #166534;
+    --verde-suave: #f0fdf4;
+    --naranja: #c2410c;
+    --violeta: #9333ea;
+    --rojo: #dc2626;
+    --rojo-oscuro: #b91c1c;
+    --texto: #0f172a;
+    --texto-medio: #334155;
+    --texto-suave: #64748b;
+    --borde: #e2e8f0;
+    --fondo: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--texto); background: #e9eef4; }
+  button, input { font-family: inherit; }
+  h1, h2, h3, p { margin: 0; }
+
+  .documento { max-width: 1320px; margin: 0 auto; padding: 40px 20px 80px; display: flex; flex-direction: column; gap: 56px; }
+  .portada h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; }
+  .portada p { margin-top: 8px; color: var(--texto-medio); font-size: 16px; }
+  .indice { margin-top: 14px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .indice a { padding: 8px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--borde); color: var(--azul-oscuro); font-weight: 600; font-size: 14px; text-decoration: none; }
+  .titulo-seccion { font-size: 22px; font-weight: 800; margin-bottom: 14px; }
+  .titulo-seccion small { font-size: 14px; font-weight: 500; color: var(--texto-suave); margin-left: 8px; }
+
+  /* ---------- Ventana de la app ---------- */
+  .ventana { border-radius: 14px; overflow: hidden; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18); background: var(--fondo); }
+  .ventana-barra { height: 34px; background: #fff; border-bottom: 1px solid var(--borde); display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: var(--texto-medio); font-weight: 600; }
+  .app { display: flex; min-height: 780px; }
+
+  .menu { width: 240px; flex: none; background: linear-gradient(180deg, var(--menu-arriba) 0%, var(--menu-abajo) 100%); color: #fff; display: flex; flex-direction: column; gap: 24px; padding: 22px 16px; }
+  .menu-logo { background: rgba(255, 255, 255, 0.14); border-radius: 14px; padding: 10px; display: flex; justify-content: center; }
+  .menu-logo img { max-width: 100%; max-height: 110px; object-fit: contain; }
+  .menu nav { display: flex; flex-direction: column; gap: 6px; }
+  .menu-item { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: #e0f2fe; font-size: 15px; font-weight: 600; text-align: left; }
+  .menu-item.activo { background: rgba(255, 255, 255, 0.22); color: #fff; font-weight: 700; }
+  .menu-pie { margin-top: auto; padding: 14px; border-top: 1px solid rgba(255, 255, 255, 0.25); display: flex; flex-direction: column; gap: 3px; }
+  .menu-pie strong { font-size: 14px; }
+  .menu-pie span { font-size: 12px; color: #e0f2fe; }
+
+  .contenido { flex: 1; min-width: 0; padding: 26px 30px; display: flex; flex-direction: column; gap: 20px; }
+  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 15px; }
+  .tarjeta-titulo { padding: 12px 18px; font-size: 16px; font-weight: 700; border-bottom: 1px solid var(--borde); background: var(--fondo); border-radius: 12px 12px 0 0; }
+
+  /* ---------- Inicio ---------- */
+  .saludo span { font-size: 13px; font-weight: 600; color: #475569; }
+  .saludo h2 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; }
+  .indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .indicador { padding: 18px; display: flex; gap: 14px; align-items: center; }
+  .indicador-icono { width: 48px; height: 48px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+  .indicador div:last-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .indicador span { font-size: 13px; color: #475569; }
+  .indicador strong { font-size: 22px; }
+  .indicador small { font-size: 12px; color: var(--texto-suave); }
+  .dos-columnas { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; }
+  .destacada { border-radius: 15px; padding: 28px; background: linear-gradient(var(--azul), var(--azul-oscuro)); color: #fff; display: flex; flex-direction: column; gap: 10px; min-height: 210px; }
+  .destacada .etiqueta { align-self: flex-start; padding: 5px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.18); font-size: 12px; font-weight: 700; }
+  .destacada h3 { font-size: 28px; font-weight: 800; margin-top: 8px; }
+  .destacada p { color: #dbeafe; }
+  .destacada button { margin-top: auto; align-self: flex-start; min-height: 46px; padding: 0 22px; border: 0; border-radius: 12px; background: #fff; color: var(--azul); font-size: 15px; font-weight: 700; }
+  .accesos { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .accesos h3, .bloque h3 { font-size: 17px; font-weight: 700; }
+  .accesos-grilla { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex: 1; }
+  .accesos-grilla button { min-height: 56px; border: 0; border-radius: 12px; font-size: 14px; font-weight: 700; }
+  .bloque { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .bloque-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .pastilla { font-size: 12px; font-weight: 600; color: var(--azul-oscuro); background: var(--azul-suave); padding: 5px 10px; border-radius: 999px; }
+  .grafico { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; height: 160px; align-items: end; }
+  .grafico-dia { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+  .grafico-dia b { font-size: 11px; color: #475569; font-weight: 600; }
+  .grafico-dia i { display: block; width: 70%; max-width: 38px; border-radius: 8px 8px 3px 3px; background: #dbeafe; height: 4%; }
+  .grafico-dia i.con-ventas { background: var(--azul); height: 100%; }
+  .grafico-dia span { font-size: 12px; color: var(--texto-suave); }
+  .actividad { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--borde); }
+  .actividad div:nth-child(2) { flex: 1; display: flex; flex-direction: column; }
+  .actividad span { font-size: 12px; color: var(--texto-suave); }
+
+  /* ---------- Ventas ---------- */
+  .ventas-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .ventas-cabecera h2 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+  .ventas-cabecera p { margin-top: 4px; font-size: 14px; color: #475569; }
+  .acciones { display: flex; gap: 8px; }
+  .boton { min-height: 44px; padding: 0 16px; border-radius: 8px; background: #fff; font-size: 14px; font-weight: 600; }
+  .boton.azul { border: 1px solid var(--azul); color: var(--azul-oscuro); }
+  .boton.verde { border: 1px solid var(--verde); color: #15803d; }
+  .boton.rojo { border: 1px solid var(--rojo); color: var(--rojo-oscuro); }
+  .boton.gris { border: 1px solid #94a3b8; color: var(--texto-medio); }
+  .agregar { padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr) minmax(0, 1fr); gap: 12px; align-items: end; }
+  .campo { display: flex; flex-direction: column; gap: 6px; }
+  .campo label { font-size: 13px; font-weight: 600; color: var(--texto-medio); }
+  .campo input { min-height: 44px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; }
+  .campo input.enfocado { border: 2px solid var(--azul); box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15); }
+  .aviso-escaner { min-height: 44px; display: flex; align-items: center; padding: 8px 11px; color: var(--azul-oscuro); background: #eef4ff; border: 1px solid #dbeafe; border-radius: 8px; font-size: 13px; font-weight: 600; }
+  .botones-agregar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .espacio-venta { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(290px, 0.8fr); gap: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; padding: 10px 14px; font-size: 13px; font-weight: 600; color: #475569; }
+  td { padding: 12px 14px; border-top: 1px solid var(--borde); white-space: nowrap; }
+  td small { display: block; color: var(--texto-suave); white-space: normal; }
+  td small.monto { color: #15803d; }
+  .cantidad { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+  .cantidad button { width: 30px; height: 30px; border: 0; border-radius: 6px; background: #f1f5f9; font-size: 16px; }
+  .quitar { width: 36px; height: 36px; border: 1px solid var(--rojo); border-radius: 8px; background: #fff; color: var(--rojo); }
+  .resumen { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+  .fila { display: flex; justify-content: space-between; font-size: 14px; color: var(--texto-medio); }
+  .total { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 10px; background: var(--azul-suave); color: var(--azul-oscuro); }
+  .total span { font-weight: 800; letter-spacing: 0.04em; }
+  .total strong { font-size: 26px; }
+  .formas-pago { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .formas-pago button { min-height: 46px; border: 1px solid var(--borde); border-radius: 10px; background: #fff; color: var(--texto-medio); font-size: 14px; font-weight: 600; }
+  .formas-pago button.activo { border: 2px solid var(--verde); background: var(--verde-suave); color: var(--verde-oscuro); font-weight: 700; }
+  .vuelto { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 8px; background: var(--verde-suave); color: var(--verde-oscuro); }
+  .vuelto strong { font-size: 18px; }
+  .finalizar { min-height: 48px; border: 0; border-radius: 10px; background: var(--verde); color: #fff; font-size: 16px; font-weight: 700; }
+
+  /* ---------- Carteles ---------- */
+  .carteles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
+  .cartel { background: #fff; border-radius: 12px; box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16); overflow: hidden; }
+  .cartel-cabecera { padding: 14px 18px; border-bottom: 1px solid var(--borde); font-size: 18px; font-weight: 700; }
+  .cartel-cuerpo { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+  .cartel-cuerpo p { color: var(--texto-suave); }
+  .cartel-pie { padding: 12px 18px; border-top: 1px solid var(--borde); display: flex; justify-content: flex-end; gap: 8px; }
+  .cartel-pie button { min-height: 42px; padding: 0 14px; border-radius: 8px; font-size: 14px; font-weight: 600; border: 0; }
+  .producto-opcion { border: 1px solid var(--borde); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; gap: 10px; }
+  .producto-opcion.elegido { border: 2px solid var(--azul); background: var(--azul-suave); }
+  .producto-opcion small { display: block; color: var(--texto-suave); }
+
+  /* ---------- Colores y componentes ---------- */
+  .paleta { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+  .color { background: #fff; border: 1px solid var(--borde); border-radius: 12px; overflow: hidden; }
+  .color i { display: block; height: 60px; }
+  .color div { padding: 8px 10px; display: flex; flex-direction: column; }
+  .color strong { font-size: 13px; }
+  .color span { font-size: 12px; color: #475569; }
+  .tipografia { padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .tipografia div { display: flex; align-items: baseline; gap: 14px; }
+  .tipografia span:first-child { width: 110px; flex: none; font-size: 12px; color: var(--texto-suave); }
+
+  @media (max-width: 1000px) {
+    .menu { display: none; }
+    .indicadores, .paleta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dos-columnas, .espacio-venta, .agregar, .carteles { grid-template-columns: 1fr; }
+    .tabla-scroll { overflow-x: auto; }
+  }
+</style>
+</head>
+<body>
+<div class="documento">
+
+  <header class="portada">
+    <h1>Diseño de MR11</h1>
+    <p>Mini Mercado Ruta 11 · Pantallas, colores y componentes de la aplicación (versión 0.2.9 en preparación).</p>
+    <nav class="indice" aria-label="Secciones">
+      <a href="#inicio">Inicio</a>
+      <a href="#ventas">Ventas</a>
+      <a href="#carteles">Carteles de Ventas</a>
+      <a href="#estilo">Colores y componentes</a>
+    </nav>
+  </header>
+
+  <!-- =================== INICIO =================== -->
+  <section id="inicio">
+    <h2 class="titulo-seccion">Inicio</h2>
+    <div class="ventana">
+      <div class="ventana-barra">Mini Mercado Ruta 11</div>
+      <div class="app">
+        <aside class="menu">
+          <div class="menu-logo"><img src="frontend/imagenes/ChatGPT%20Image%2020%20jul%202026,%2011_47_32.png" alt="Mini Mercado Ruta 11"></div>
+          <nav aria-label="Menú principal">
+            <button class="menu-item activo" type="button">Inicio</button>
+            <button class="menu-item" type="button">Catálogo</button>
+            <button class="menu-item" type="button">Deudores</button>
+            <button class="menu-item" type="button">Ventas</button>
+            <button class="menu-item" type="button">Resúmenes</button>
+          </nav>
+          <div class="menu-pie"><strong>Mini Mercado Ruta 11</strong><span>Gestiona tu negocio mejor</span></div>
+        </aside>
+
+        <main class="contenido">
+          <div class="saludo"><span>Mini Mercado Ruta 11</span><h2>Bienvenido</h2></div>
+
+          <div class="indicadores">
+            <div class="tarjeta indicador"><div class="indicador-icono" style="background:#dcfce7;color:#16a34a">$</div><div><span>Ventas del día</span><strong>$ 0,00</strong><small>0 ventas realizadas</small></div></div>
+            <div class="tarjeta indicador"><div class="indicador-icono" style="background:#dbeafe;color:#2563eb">▦</div><div><span>Unidades en stock</span><strong>162</strong><small>6 productos disponibles</small></div></div>
+            <div class="tarjeta indicador"><div class="indicador-icono" style="background:#f3e8ff;color:#9333ea">●</div><div><span>Clientes con deuda</span><strong>0</strong><small>0 ventas pendientes</small></div></div>
+            <div class="tarjeta indicador"><div class="indicador-icono" style="background:#ffedd5;color:#c2410c">▭</div><div><span>Cuentas pendientes</span><strong>$ 0,00</strong><small>0 cuentas abiertas</small></div></div>
+          </div>
+
+          <div class="dos-columnas">
+            <div class="destacada">
+              <span class="etiqueta">Acción principal</span>
+              <h3>Comenzar Venta</h3>
+              <p>Realiza una nueva venta</p>
+              <button type="button">Nueva Venta</button>
+            </div>
+            <div class="tarjeta accesos">
+              <h3>Accesos rápidos</h3>
+              <div class="accesos-grilla">
+                <button type="button" style="background:#dcfce7;color:#166534">Nueva Venta</button>
+                <button type="button" style="background:#dbeafe;color:#1d4ed8">Catálogo</button>
+                <button type="button" style="background:#f3e8ff;color:#7e22ce">Deudores</button>
+                <button type="button" style="background:#ffedd5;color:#c2410c">Resúmenes</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="dos-columnas">
+            <div class="tarjeta bloque">
+              <div class="bloque-cabecera"><h3>Ventas de los últimos 7 días</h3><span class="pastilla">Esta semana</span></div>
+              <div class="grafico">
+                <div class="grafico-dia"><b>$ 4.320</b><i class="con-ventas"></i><span>Lun</span></div>
+                <div class="grafico-dia"><b>$ 0</b><i></i><span>Mar</span></div>
+                <div class="grafico-dia"><b>$ 0</b><i></i><span>Mié</span></div>
+                <div class="grafico-dia"><b>$ 0</b><i></i><span>Jue</span></div>
+                <div class="grafico-dia"><b>$ 0</b><i></i><span>Vie</span></div>
+                <div class="grafico-dia"><b>$ 0</b><i></i><span>Sáb</span></div>
+                <div class="grafico-dia"><b>$ 0</b><i></i><span>Dom</span></div>
+              </div>
+            </div>
+            <div class="tarjeta bloque">
+              <div class="bloque-cabecera"><h3>Actividad reciente</h3><a href="#inicio" style="font-size:13px;font-weight:600;color:#2563eb">Ver todo</a></div>
+              <div class="actividad">
+                <div class="indicador-icono" style="width:36px;height:36px;background:#dcfce7;color:#16a34a">$</div>
+                <div><strong style="font-size:14px">Venta de contado</strong><span>Lun 15/12</span></div>
+                <strong style="font-size:14px">$ 4.320,01</strong>
+              </div>
+              <p style="font-size:13px;color:#64748b">Sin más movimientos esta semana.</p>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================== VENTAS =================== -->
+  <section id="ventas">
+    <h2 class="titulo-seccion">Ventas <small>con Buscar producto y Monto libre</small></h2>
+    <div class="ventana">
+      <div class="ventana-barra">Mini Mercado Ruta 11</div>
+      <div class="app">
+        <aside class="menu">
+          <div class="menu-logo"><img src="frontend/imagenes/ChatGPT%20Image%2020%20jul%202026,%2011_47_32.png" alt="Mini Mercado Ruta 11"></div>
+          <nav aria-label="Menú principal">
+            <button class="menu-item" type="button">Inicio</button>
+            <button class="menu-item" type="button">Catálogo</button>
+            <button class="menu-item" type="button">Deudores</button>
+            <button class="menu-item activo" type="button">Ventas</button>
+            <button class="menu-item" type="button">Resúmenes</button>
+          </nav>
+          <div class="menu-pie"><strong>Mini Mercado Ruta 11</strong><span>Gestiona tu negocio mejor</span></div>
+        </aside>
+
+        <main class="contenido">
+          <div class="ventas-cabecera">
+            <div><h2>Ventas</h2><p>Escaneá productos, buscalos por nombre o agregá un monto libre.</p></div>
+            <div class="acciones">
+              <button class="boton rojo" type="button">Cancelar venta</button>
+              <button class="boton gris" type="button">Salir</button>
+            </div>
+          </div>
+
+          <div class="tarjeta">
+            <div class="tarjeta-titulo">Agregar producto</div>
+            <div class="agregar">
+              <div class="campo"><label for="codigo">Código de barras</label><input id="codigo" class="enfocado" placeholder="Escanear o escribir código"></div>
+              <div class="aviso-escaner">Al escanear se suma automáticamente, aunque el cursor esté en otro lado.</div>
+              <div class="botones-agregar">
+                <button class="boton azul" type="button">Buscar producto</button>
+                <button class="boton verde" type="button">Monto libre</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="espacio-venta">
+            <div class="tarjeta">
+              <div class="tarjeta-titulo">Productos en la venta</div>
+              <div class="tabla-scroll">
+                <table>
+                  <thead><tr><th>Producto</th><th>Precio</th><th style="text-align:center">Cantidad</th><th>Subtotal</th><th style="text-align:center">Acción</th></tr></thead>
+                  <tbody>
+                    <tr>
+                      <td><strong>Baggio Multifruta</strong><small>Escaneado</small></td>
+                      <td>$ 4.320,00</td>
+                      <td style="text-align:center"><span class="cantidad"><button type="button" aria-label="Una menos">−</button>2<button type="button" aria-label="Una más">+</button></span></td>
+                      <td><strong>$ 8.640,00</strong></td>
+                      <td style="text-align:center"><button class="quitar" type="button" aria-label="Quitar">✕</button></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Huevos</strong><small>Sin código · Buscar producto</small></td>
+                      <td>$ 500,00</td>
+                      <td style="text-align:center"><span class="cantidad"><button type="button" aria-label="Una menos">−</button>6<button type="button" aria-label="Una más">+</button></span></td>
+                      <td><strong>$ 3.000,00</strong></td>
+                      <td style="text-align:center"><button class="quitar" type="button" aria-label="Quitar">✕</button></td>
+                    </tr>
+                    <tr>
+                      <td><strong>Varios</strong><small class="monto">Monto libre</small></td>
+                      <td>$ 1.500,00</td>
+                      <td style="text-align:center;color:#64748b">—</td>
+                      <td><strong>$ 1.500,00</strong></td>
+                      <td style="text-align:center"><button class="quitar" type="button" aria-label="Quitar">✕</button></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="tarjeta">
+              <div class="tarjeta-titulo">Resumen</div>
+              <div class="resumen">
+                <div class="fila"><span>Productos <strong>2</strong></span><span>Unidades <strong>8</strong></span></div>
+                <div class="total"><span>TOTAL</span><strong>$ 13.140,00</strong></div>
+                <strong style="font-size:14px">Forma de pago</strong>
+                <div class="formas-pago">
+                  <button class="activo" type="button" aria-pressed="true">Pagó todo</button>
+                  <button type="button" aria-pressed="false">Queda debiendo</button>
+                </div>
+                <div class="campo"><label for="pagacon">Paga con $</label><input id="pagacon" value="20000"></div>
+                <div class="vuelto"><span style="font-weight:600">Vuelto</span><strong>$ 6.860,00</strong></div>
+                <button class="finalizar" type="button">Finalizar Venta</button>
+              </div>
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================== CARTELES =================== -->
+  <section id="carteles">
+    <h2 class="titulo-seccion">Carteles de Ventas</h2>
+    <div class="carteles">
+      <div class="cartel">
+        <div class="cartel-cabecera">Buscar producto</div>
+        <div class="cartel-cuerpo">
+          <div class="campo"><label for="busqueda">Buscar por nombre, categoría o código</label><input id="busqueda" value="hue"></div>
+          <div class="producto-opcion elegido"><div><strong>Huevos</strong><small>Almacen</small></div><div style="text-align:right"><strong>$ 500,00 c/u</strong><small>Stock: 90 u.</small></div></div>
+          <div class="campo"><label for="unidades">Cantidad</label><input id="unidades" value="6"></div>
+          <div class="vuelto" style="background:#eff6ff;color:#1d4ed8"><span>6 × $ 500,00</span><strong>$ 3.000,00</strong></div>
+        </div>
+        <div class="cartel-pie"><button type="button" style="background:#f1f5f9">Cancelar</button><button type="button" style="background:#2563eb;color:#fff">Agregar a la venta</button></div>
+      </div>
+
+      <div class="cartel">
+        <div class="cartel-cabecera">Agregar monto libre</div>
+        <div class="cartel-cuerpo">
+          <p>Para cobrar algo que no está cargado como producto. Se suma al total, no descuenta stock y se puede dejar fiado.</p>
+          <div class="campo"><label for="monto">Monto</label><input id="monto" value="1500"></div>
+          <div class="campo"><label for="descripcion">Descripción (opcional)</label><input id="descripcion" placeholder="Varios"></div>
+        </div>
+        <div class="cartel-pie"><button type="button" style="background:#f1f5f9">Cancelar</button><button type="button" style="background:#16a34a;color:#fff">Agregar a la venta</button></div>
+      </div>
+
+      <div class="cartel">
+        <div class="cartel-cabecera">¿Cerrar MR11?</div>
+        <div class="cartel-cuerpo">
+          <strong>Hay una venta sin finalizar</strong>
+          <p>Si salís ahora, vas a abandonar los productos cargados en esta venta.</p>
+          <p style="font-size:12px">Aparece al cerrar con la X, ir a otra sección o tocar Salir, solo si hay productos cargados. Desde el menú el título es “¿Salir de la venta?”.</p>
+        </div>
+        <div class="cartel-pie"><button type="button" style="background:#f1f5f9">Continuar la venta</button><button type="button" style="background:#2563eb;color:#fff">Salir de todos modos</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =================== ESTILO =================== -->
+  <section id="estilo">
+    <h2 class="titulo-seccion">Colores y componentes <small>letra: Inter</small></h2>
+    <div class="paleta">
+      <div class="color"><i style="background:#2298c7"></i><div><strong>Menú (arriba)</strong><span>#2298C7</span></div></div>
+      <div class="color"><i style="background:#137ca7"></i><div><strong>Menú (abajo)</strong><span>#137CA7</span></div></div>
+      <div class="color"><i style="background:#2563eb"></i><div><strong>Azul principal</strong><span>#2563EB</span></div></div>
+      <div class="color"><i style="background:#1d4ed8"></i><div><strong>Azul oscuro</strong><span>#1D4ED8</span></div></div>
+      <div class="color"><i style="background:#16a34a"></i><div><strong>Verde cobro</strong><span>#16A34A</span></div></div>
+      <div class="color"><i style="background:#c2410c"></i><div><strong>Naranja deuda</strong><span>#C2410C</span></div></div>
+      <div class="color"><i style="background:#9333ea"></i><div><strong>Violeta</strong><span>#9333EA</span></div></div>
+      <div class="color"><i style="background:#dc2626"></i><div><strong>Rojo error</strong><span>#DC2626</span></div></div>
+      <div class="color"><i style="background:#0f172a"></i><div><strong>Texto</strong><span>#0F172A</span></div></div>
+      <div class="color"><i style="background:#64748b"></i><div><strong>Texto suave</strong><span>#64748B</span></div></div>
+      <div class="color"><i style="background:#e2e8f0"></i><div><strong>Bordes</strong><span>#E2E8F0</span></div></div>
+      <div class="color"><i style="background:#f8fafc;border-bottom:1px solid #e2e8f0"></i><div><strong>Fondo</strong><span>#F8FAFC</span></div></div>
+    </div>
+
+    <div class="dos-columnas" style="margin-top:20px">
+      <div class="tarjeta" style="padding:20px 22px;display:flex;flex-direction:column;gap:14px">
+        <h3 style="font-size:17px">Botones y etiquetas</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button class="finalizar" type="button" style="padding:0 20px">Finalizar Venta</button>
+          <button type="button" style="min-height:46px;padding:0 20px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:15px;font-weight:700">Nueva Venta</button>
+          <button class="boton azul" type="button">Buscar producto</button>
+          <button class="boton verde" type="button">Monto libre</button>
+          <button class="boton rojo" type="button">Cancelar venta</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <span style="padding:6px 12px;border-radius:999px;background:#dcfce7;color:#166534;font-size:13px;font-weight:600">Pagó todo</span>
+          <span style="padding:6px 12px;border-radius:999px;background:#ffedd5;color:#9a3412;font-size:13px;font-weight:600">Queda debiendo</span>
+          <span style="padding:6px 12px;border-radius:999px;background:#fef2f2;color:#b91c1c;font-size:13px;font-weight:600">Stock insuficiente</span>
+        </div>
+        <div style="border:1px solid #fecaca;border-radius:8px;padding:10px 12px;background:#fef2f2;color:#b91c1c;font-size:13px">No se encontró ningún producto con el código "7790000000000".</div>
+      </div>
+      <div class="tarjeta tipografia">
+        <h3 style="font-size:17px">Tipografía</h3>
+        <div><span>Título 30 / 800</span><span style="font-size:30px;font-weight:800;letter-spacing:-0.02em">Bienvenido</span></div>
+        <div><span>Cifra 22 / 700</span><span style="font-size:22px;font-weight:700">$ 13.140,00</span></div>
+        <div><span>Sección 17 / 700</span><span style="font-size:17px;font-weight:700">Accesos rápidos</span></div>
+        <div><span>Texto 14 / 400</span><span style="font-size:14px">Al escanear se suma automáticamente.</span></div>
+        <div><span>Ayuda 12 / 400</span><span style="font-size:12px;color:#64748b">6 productos disponibles</span></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

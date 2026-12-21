@@ -142,24 +142,8 @@ async function crearProducto(
     }
 
 
-    if (
-      tipo_venta ===
-      "UNIDAD"
-      &&
-      !codigoLimpio
-    ) {
-
-      return res
-        .status(
-          400
-        )
-        .json({
-          mensaje:
-            "Los productos por unidad necesitan código de barras.",
-        });
-
-    }
-
+    // El código de barras es opcional para todos los productos: los que no
+    // lo tienen se agregan a la venta con "Buscar producto".
 
     if (
       !numeroValido(
@@ -387,24 +371,8 @@ async function modificarProductoPorId(
     }
 
 
-    if (
-      tipo_venta ===
-      "UNIDAD"
-      &&
-      !codigoLimpio
-    ) {
-
-      return res
-        .status(
-          400
-        )
-        .json({
-          mensaje:
-            "Los productos por unidad necesitan código de barras.",
-        });
-
-    }
-
+    // El código de barras es opcional para todos los productos: los que no
+    // lo tienen se agregan a la venta con "Buscar producto".
 
     if (
       !numeroValido(

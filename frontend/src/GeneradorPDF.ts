@@ -11,9 +11,9 @@ export interface ClienteComprobantePDF {
 
 export interface DetalleVentaComprobantePDF {
   id?: number;
-  producto_id: number;
+  producto_id: number | null;
   producto_nombre: string;
-  tipo_venta?: "UNIDAD" | "PESO";
+  tipo_venta?: "UNIDAD" | "PESO" | "MONTO";
   cantidad: number | string;
   precio_unitario: number | string;
   subtotal: number | string;
@@ -37,9 +37,9 @@ export interface ResumenPagoComprobantePDF {
 }
 
 export interface DetalleComprobanteVentaPDF {
-  producto_id: number;
+  producto_id: number | null;
   nombre: string;
-  tipo_venta?: "UNIDAD" | "PESO";
+  tipo_venta?: "UNIDAD" | "PESO" | "MONTO";
   cantidad: number;
   precio_unitario: number;
   subtotal: number;
@@ -88,7 +88,7 @@ function nombreSeguro(texto: string) {
 
 function cantidadTexto(
   cantidadOriginal: number | string,
-  tipoVenta?: "UNIDAD" | "PESO"
+  tipoVenta?: "UNIDAD" | "PESO" | "MONTO"
 ) {
   const cantidad = Number(cantidadOriginal || 0);
 

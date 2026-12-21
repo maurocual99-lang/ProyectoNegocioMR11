@@ -30,10 +30,13 @@ function mapearDetalle(
         detalle.id
       ),
 
+    // Los montos libres no tienen producto.
     producto_id:
-      Number(
-        detalle.producto_id
-      ),
+      detalle.producto_id === null
+        ? null
+        : Number(
+            detalle.producto_id
+          ),
 
     cantidad:
       numero(
@@ -407,10 +410,12 @@ async function obtenerReporteMensual(
                   dv.producto_id,
 
                   'producto_nombre',
-                  p.nombre,
+                  COALESCE(p.nombre, dv.descripcion),
 
                   'tipo_venta',
                   CASE
+                    WHEN dv.producto_id IS NULL
+                    THEN 'MONTO'
                     WHEN
                       COALESCE(
                         p.tipo_venta::text,

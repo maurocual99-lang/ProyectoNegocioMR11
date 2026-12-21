@@ -111,11 +111,6 @@ export default function ProductoCreate({ recargar }: Props) {
     evento.preventDefault();
     setError("");
 
-    if (tipoVenta === "UNIDAD" && !codigoBarra.trim()) {
-      setError("Ingresá el código de barras para un producto por unidad.");
-      return;
-    }
-
     if (!nombre.trim()) {
       setError("Ingresá el nombre del producto.");
       return;
@@ -289,8 +284,7 @@ export default function ProductoCreate({ recargar }: Props) {
                   <CFormInput
                     value={codigoBarra}
                     onChange={(e: ChangeEvent<HTMLInputElement>) => setCodigoBarra(e.target.value)}
-                    placeholder={tipoVenta === "PESO" ? "Opcional" : "Escaneá o escribí el código"}
-                    required={tipoVenta === "UNIDAD"}
+                    placeholder="Opcional: escaneá o escribí el código"
                     autoFocus
                   />
                 </CInputGroup>

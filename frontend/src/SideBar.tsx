@@ -25,7 +25,11 @@ import logoNegocio
   from "../imagenes/ChatGPT Image 20 jul 2026, 11_47_32.png";
 
 import "./SideBar.css";
-import { useConfirmacionVenta } from "./ConfirmacionVenta";
+import {
+  CERRAR_APLICACION,
+  cerrarAplicacion,
+  useConfirmacionVenta,
+} from "./ConfirmacionVenta";
 
 
 interface SidebarProps {
@@ -109,6 +113,12 @@ export default function Sidebar({
   function confirmarSalida() {
 
     if (!rutaPendiente) {
+      return;
+    }
+
+    if (rutaPendiente === CERRAR_APLICACION) {
+      setRutaPendiente(null);
+      cerrarAplicacion();
       return;
     }
 
@@ -336,7 +346,11 @@ export default function Sidebar({
       onClose={() => setRutaPendiente(null)}
     >
       <CModalHeader>
-        <CModalTitle>¿Salir de la venta?</CModalTitle>
+        <CModalTitle>
+          {rutaPendiente === CERRAR_APLICACION
+            ? "¿Cerrar MR11?"
+            : "¿Salir de la venta?"}
+        </CModalTitle>
       </CModalHeader>
 
       <CModalBody>
