@@ -201,7 +201,7 @@
 }
 
 .venta-resumen-card .card-body {
-  padding: 13px;
+  padding: 9px 13px 13px;
 }
 
 .venta-resumen-fila {
@@ -209,13 +209,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 7px 4px;
+  padding: 4px;
   font-size: 0.88rem;
 }
 
 .venta-total {
-  margin: 9px 0 12px;
-  padding: 13px;
+  margin: 4px 0 10px;
+  padding: 9px 13px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -237,8 +237,8 @@
 }
 
 .venta-forma-pago {
-  margin: 4px 0 12px;
-  padding-top: 13px;
+  margin: 4px 0 10px;
+  padding-top: 10px;
   border-top: 1px solid #e2e8f0;
 }
 
@@ -254,6 +254,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 7px;
+}
+
+/* "Queda debiendo" necesita más ancho para entrar en un renglón. */
+.venta-forma-pago-opciones {
+  grid-template-columns: 0.85fr 1.15fr;
 }
 
 .venta-forma-pago button {
@@ -359,6 +364,52 @@
 .venta-pago-resultado strong {
   color: #c2410c;
   font-size: 0.9rem;
+}
+
+.venta-vuelto {
+  margin-top: 8px;
+}
+
+.venta-vuelto .input-group-text {
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+/* Los atajos y el resultado ocupan el mismo lugar y la misma altura para que
+   el botón de finalizar no se mueva mientras se escribe. */
+.venta-vuelto-atajos,
+.venta-vuelto-resultado {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  margin-top: 6px;
+}
+
+.venta-vuelto-atajos button {
+  flex: 1 1 0;
+  min-height: 0;
+  height: 100%;
+  padding: 4px 6px;
+}
+
+.venta-vuelto-resultado {
+  justify-content: space-between;
+  padding: 0 12px;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+}
+
+.venta-vuelto-resultado strong {
+  font-size: 1.25rem;
+}
+
+.venta-vuelto-resultado.falta {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
 }
 
 .venta-deuda-configurada {

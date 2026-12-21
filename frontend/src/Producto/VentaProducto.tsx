@@ -45,6 +45,7 @@ import { useConfirmacionVenta } from "../ConfirmacionVenta";
 import "./VentaProducto.css";
 
 const API_URL = "http://127.0.0.1:3000";
+const BILLETES_RAPIDOS = [10000, 20000];
 type TipoVenta = "UNIDAD" | "PESO";
 
 interface DetalleItem {
@@ -99,6 +100,8 @@ function VentaProducto() {
   const navigate = useNavigate();
   const { setVentaEnCurso, setRutaPendiente } = useConfirmacionVenta();
   const [confirmarCancelacion, setConfirmarCancelacion] = useState(false);
+  // Ayuda para calcular el vuelto: no se guarda con la venta.
+  const [pagaCon, setPagaCon] = useState("");
   const [ventaId, setVentaId] = useState<number | null>(null);
   const [codigoBarra, setCodigoBarra] = useState("");
   const [detalle, setDetalle] = useState<DetalleItem[]>([]);
@@ -552,6 +555,7 @@ function VentaProducto() {
     setDetalle([]);
     setTotal(0);
     setMontoPagadoInicial(0);
+    setPagaCon("");
     setDejaSaldoPendiente(false);
     setMostrarModalDeuda(false);
     setDeudaConfigurada(false);
@@ -587,6 +591,7 @@ function VentaProducto() {
   function activarSaldoPendiente() {
     if (!dejaSaldoPendiente) {
       setDejaSaldoPendiente(true);
+      setPagaCon("");
       setMontoPagadoInicial(0);
       setClienteDeudaSeleccionado(null);
       setDeudaConfigurada(false);
@@ -647,6 +652,8 @@ function VentaProducto() {
   const saldoPendiente = dejaSaldoPendiente
     ? Math.max(total - montoPagadoInicial, 0)
     : 0;
+
+  const vuelto = Math.round((Number(pagaCon) - total) * 100) / 100;
 
   return (
     <>
@@ -860,13 +867,12 @@ function VentaProducto() {
 
               <CCardBody>
                 <div className="venta-resumen-fila">
-                  <span>Productos</span>
-                  <strong>{cantidadProductos}</strong>
-                </div>
-
-                <div className="venta-resumen-fila">
-                  <span>Unidades</span>
-                  <strong>{cantidadUnidades}</strong>
+                  <span>
+                    Productos <strong>{cantidadProductos}</strong>
+                  </span>
+                  <span>
+                    Unidades <strong>{cantidadUnidades}</strong>
+                  </span>
                 </div>
 
                 {pesoTotalKg > 0 && (
@@ -913,6 +919,57 @@ function VentaProducto() {
                       </span>
                     </button>
                   </div>
+
+                  {!dejaSaldoPendiente && detalle.length > 0 && (
+                    <div className="venta-vuelto">
+                      <CInputGroup>
+                        <CInputGroupText as="label" htmlFor="venta-paga-con">
+                          Paga con $
+                        </CInputGroupText>
+                        <CFormInput
+                          id="venta-paga-con"
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          placeholder="Opcional"
+                          value={pagaCon}
+                          onChange={(evento) => setPagaCon(evento.target.value)}
+                          onFocus={(evento) => evento.currentTarget.select()}
+                        />
+                      </CInputGroup>
+
+                      {Number(pagaCon) > 0 ? (
+                        <div
+                          className={`venta-vuelto-resultado ${
+                            vuelto < 0 ? "falta" : ""
+                          }`}
+                          aria-live="polite"
+                        >
+                          <span>{vuelto < 0 ? "Falta" : "Vuelto"}</span>
+                          <strong>${formatearDinero(Math.abs(vuelto))}</strong>
+                        </div>
+                      ) : (
+                        <div className="venta-vuelto-atajos">
+                          <button
+                            type="button"
+                            onClick={() => setPagaCon(total.toFixed(2))}
+                          >
+                            Justo
+                          </button>
+                          {BILLETES_RAPIDOS.map((billete) => (
+                            <button
+                              type="button"
+                              key={billete}
+                              onClick={() => setPagaCon(String(billete))}
+                            >
+                              ${billete.toLocaleString("es-AR")}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   {dejaSaldoPendiente && deudaConfigurada && (
                     <div className="venta-deuda-configurada">

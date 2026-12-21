@@ -3,7 +3,8 @@
 1. Instalar Node.js, Rust y PostgreSQL en la computadora de desarrollo.
 2. Crear una base de datos local llamada `mr11` y comprobar que PostgreSQL esté iniciado.
 3. Copiar `backend/.env.example` a `backend/.env` y completar el puerto, usuario y contraseña reales de esa computadora. Este archivo es local y no se sube a Git.
-4. Desde la raíz del repositorio, ejecutar `npm run install:all` y luego `npm run dev`.
+4. Cerrar MR11 si está instalado en la misma PC: usa el mismo puerto y las pruebas se guardarían en la base real.
+5. Desde la raíz del repositorio, ejecutar `npm run install:all` y luego `npm run dev`.
 
 `npm run dev` inicia el backend Node y la ventana Tauri. No requiere el ejecutable auxiliar ni el instalador de PostgreSQL usados para distribuir la aplicación. Si el backend muestra `Faltan variables de configuración`, revisar `backend/.env`. Si muestra un error de conexión, comprobar el servicio, puerto y credenciales de PostgreSQL. Las migraciones crean las tablas al iniciar el backend.
 
@@ -13,7 +14,7 @@ Antes de `cd backend; npm run build:sidecar`, colocar el instalador oficial de P
 
 El `tauri.conf.json` principal genera también firmas para actualizaciones automáticas. Para compilar con `npm run tauri build` sin la configuración local, hace falta `TAURI_SIGNING_PRIVATE_KEY` con la clave privada correspondiente a la clave pública configurada. No compartir ni subir esa clave privada a Git. Un `.sig` de una compilación anterior no sirve para un instalador nuevo.
 
-El script `configurar-postgres.ps1` y el hook NSIS deben incluirse en el cambio que se comparta con quien compile el instalador. El instalador de PostgreSQL y el binario generado están ignorados por Git por su tamaño.
+El script `configurar-postgres.ps1` y el hook NSIS deben incluirse en el cambio que se comparta con quien compile el instalador. El instalador de PostgreSQL está ignorado por Git por su tamaño: hay que copiarlo en cada PC que compile el instalador. El backend generado (`frontend/src-tauri/binaries/mr11-backend-x86_64-pc-windows-msvc.exe`) sí se guarda en Git y pesa unos 91 MB. GitHub rechaza archivos de más de 100 MB, así que conviene controlar su tamaño antes de subirlo.
 
 Si la PC ya tiene un servicio `postgresql-x64-*` de PostgreSQL 9.6 o posterior, MR11 usa esa instalación y su base `mr11` existente. Si no encuentra una contraseña válida en `C:\ProgramData\MR11\.env`, un formulario de MR11 pide la contraseña del usuario `postgres`; no la muestra en pantalla. El script verifica la conexión antes de crear o seleccionar la base `mr11`. Si hay varias instalaciones, prefiere el puerto guardado en `.env`; sin esa configuración pide elegir el servicio que contiene la base con datos. Si también existe el servicio `postgresql-mr11`, se utiliza ese servicio; comprobar primero que esa es la base que se quiere actualizar.
 

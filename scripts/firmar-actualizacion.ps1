@@ -7,7 +7,9 @@ $ErrorActionPreference = "Stop"
 $RepoDir = Split-Path -Parent $PSScriptRoot
 $FrontendDir = Join-Path $RepoDir "frontend"
 $ConfigPath = Join-Path $FrontendDir "src-tauri\tauri.conf.json"
-$KeyPath = "C:\Users\macar\.tauri\mr11.key"
+# La clave se busca en la carpeta del usuario de cada PC (C:\Users\<usuario>\.tauri\mr11.key).
+# Para usar otra ubicacion, definir la variable de entorno MR11_KEY_PATH.
+$KeyPath = if ($env:MR11_KEY_PATH) { $env:MR11_KEY_PATH } else { Join-Path $env:USERPROFILE ".tauri\mr11.key" }
 $Config = Get-Content -Raw $ConfigPath | ConvertFrom-Json
 $InstallerPath = Join-Path $FrontendDir "src-tauri\target\release\bundle\nsis\MR11_$($Config.version)_x64-setup.exe"
 
@@ -29,7 +31,16 @@ try {
 
     Push-Location $FrontendDir
     try {
-        & npm.cmd run tauri -- signer sign -f $KeyPath $InstallerPath
+        if ([string]::IsNullOrEmpty($PlainPassword)) {
+            # Clave sin contrasena. PowerShell 5.1 descarta los argumentos vacios y
+            # al asignar "" a una variable de entorno la borra: sin -p, Tauri se queda
+            # esperando la contrasena. Por eso se pasa -p "" a traves de cmd.
+            Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD -ErrorAction SilentlyContinue
+            & cmd.exe /c "npx tauri signer sign -f `"$KeyPath`" -p `"`" `"$InstallerPath`""
+        }
+        else {
+            & npm.cmd run tauri -- signer sign -f $KeyPath $InstallerPath
+        }
         if ($LASTEXITCODE -ne 0) {
             throw "No se pudo firmar el instalador. Revisa la contrasena."
         }

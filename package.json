@@ -11,7 +11,8 @@
     "version:app": "node scripts/preparar-version.mjs",
     "release:manifest": "node scripts/generar-latest.mjs",
     "release:sign": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/firmar-actualizacion.ps1",
-    "actualizar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/crear-actualizacion.ps1"
+    "actualizar": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/crear-actualizacion.ps1",
+    "actualizar:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/actualizar-local.ps1"
   },
   "repository": {
     "type": "git",
