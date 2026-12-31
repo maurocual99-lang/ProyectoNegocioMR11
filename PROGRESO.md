@@ -102,8 +102,14 @@ node scripts/datos-prueba.js --borrar   # borra SOLO lo que cargó el script
 | Deudores: cobro total, el cliente queda sin deuda | OK |
 | Resúmenes: gráficos primero, desplegable cerrado que se abre al tocarlo | OK |
 
+## Publicación
+
+- 30/12/2026: Maca publicó la **0.2.8**, que **no** incluye esta rama (solo el arreglo de escaneo y la calculadora de vuelto).
+- `MejorasVentas` se pasó a `DistribucionCliente` para publicarla como **0.2.9**. Los pasos están en [`CAMBIOS-PARA-MACA.md`](CAMBIOS-PARA-MACA.md).
+- Para firmar desde la PC de Mauro falta copiar el archivo `mr11.key` (por pendrive) a `C:\Users\hp\.tauri\`.
+
 ## Pendiente / a decidir
 
 - **Stock al actualizar un producto existente**: hoy **suma** lo que ingresa. Si se prefiere que **reemplace** el stock, es un cambio chico en `ProductoCreate.tsx`.
 - La ruta `GET /ventas/deudores` quedó sin uso desde el frontend: la lista de Deudores usa `GET /deudores`. Se puede borrar más adelante.
-- Generar el instalador con estos cambios (lo hace Maca).
+- **Modo oscuro**: pedido para ver cómo queda. Va en otra rama, después de la 0.2.9.
